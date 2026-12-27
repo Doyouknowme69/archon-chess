@@ -20,6 +20,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.Book
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.ContentPaste
@@ -28,7 +29,6 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.SwapVert
-import androidx.compose.material.icons.rounded.Undo
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -154,7 +154,7 @@ fun AnalysisScreen(vm: ArchonViewModel) {
                 Text(if (st.isRunning) "Stop" else "Analyze")
             }
             IconButton(onClick = vm::undoAnalysisMove, enabled = st.movesUci.isNotEmpty()) {
-                Icon(Icons.Rounded.Undo, "Undo", tint = ArchonColors.TextPrimary)
+                Icon(Icons.AutoMirrored.Rounded.Undo, "Undo", tint = ArchonColors.TextPrimary)
             }
             IconButton(onClick = vm::resetAnalysisBoard) {
                 Icon(Icons.Rounded.Refresh, "Reset", tint = ArchonColors.TextSecondary)

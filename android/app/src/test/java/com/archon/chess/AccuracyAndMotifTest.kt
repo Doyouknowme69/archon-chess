@@ -4,6 +4,7 @@ import com.archon.chess.engine.ChessPosition
 import com.archon.chess.engine.EvalScore
 import com.archon.chess.engine.GamePhase
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -58,12 +59,12 @@ class AccuracyAndMotifTest {
         val brInsight = TacticalMotifDetector.detect(brPos, brMove, "d1d8", MoveClass.BEST, listOf("d1d8"))
         assertTrue(TacticalMotif.BACK_RANK_MATE in brInsight.motifs)
 
-        // Discovered check
+        // Discovered check (Re1 checks Ke8 while Nc3 attacks Qa4; knight attacks only 1 piece so NOT a fork)
         val dcPos = ChessPosition.fromFen("4k3/8/8/8/q7/8/4N3/4R1K1 w - - 0 1")!!
         val dcMove = dcPos.parseUci("e2c3")!!
         val dcInsight = TacticalMotifDetector.detect(dcPos, dcMove, "e2c3", MoveClass.GREAT, listOf("e2c3"))
         assertTrue(TacticalMotif.DISCOVERED_CHECK in dcInsight.motifs)
-        assertTrue(TacticalMotif.FORK in dcInsight.motifs)
+        assertFalse(TacticalMotif.FORK in dcInsight.motifs)
 
         // Pin (Rb1 -> b5 pinning Nb5 to Kb8)
         val pinPos = ChessPosition.fromFen("1k6/8/8/1n6/8/8/8/1R4K1 w - - 0 1")!!

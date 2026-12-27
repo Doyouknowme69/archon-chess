@@ -17,12 +17,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.Assessment
 import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.Psychology
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.SwapVert
-import androidx.compose.material.icons.rounded.Undo
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -118,7 +118,7 @@ fun PlayBotsScreen(vm: ArchonViewModel) {
                 Icon(Icons.Rounded.Lightbulb, "Hint", tint = ArchonColors.AccentAmber)
             }
             IconButton(onClick = vm::takebackBotMove, enabled = st.movesUci.size >= 2 && !st.engineThinking) {
-                Icon(Icons.Rounded.Undo, "Takeback", tint = ArchonColors.TextPrimary)
+                Icon(Icons.AutoMirrored.Rounded.Undo, "Takeback", tint = ArchonColors.TextPrimary)
             }
             IconButton(onClick = vm::togglePlayFlip) {
                 Icon(Icons.Rounded.SwapVert, "Flip", tint = ArchonColors.TextSecondary)

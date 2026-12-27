@@ -93,8 +93,7 @@ class MoveClassifierTest {
 
     @Test
     fun classifiesGreatOnlyMoveSave() {
-        val pos = ChessPosition.fromFen("4k3/8/8/8/8/8/4R3/4K3 w - - 0 1")!!
-        val move = pos.parseUci("e2e8")!! // safe non-sacrifice (Wait: e8 is attacked by k -> pick e2e5!)
+        val pos = ChessPosition.fromFen("3k4/8/8/8/8/8/4R3/4K3 w - - 0 1")!!
         val quiet = pos.parseUci("e2e5")!!
         val res = MoveClassifier.classify(
             ClassificationInput(
@@ -109,7 +108,6 @@ class MoveClassifierTest {
             )
         )
         assertEquals(MoveClass.GREAT, res.moveClass)
-        assertEquals("e2e8", move.toUci())
     }
 
     @Test
