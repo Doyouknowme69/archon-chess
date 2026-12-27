@@ -1,0 +1,27 @@
+# Build artifacts
+engine/build/
+engine/build-ci/
+android/.gradle/
+android/build/
+android/app/build/
+android/app/.cxx/
+android/local.properties
+*.apk
+*.aab
+
+# Python / Trainer temp files
+__pycache__/
+*.py[cod]
+*.bin
+*.exp
+
+# Local IDE / OS metadata
+.idea/
+.DS_Store
+*.iml
+*.jks
+*.keystore
+
+# Explicitly keep bundled Android assets tracked
+!android/app/src/main/assets/archon-default.nnue
+!android/app/src/main/assets/eco_openings.json

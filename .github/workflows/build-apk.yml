@@ -1,0 +1,104 @@
+name: Build ARCHON Chess APK
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  engine-checks:
+    name: Native C++20 Engine Checks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Install build tools
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends clang cmake make python3
+
+      - name: Build and verify archon-cli
+        run: |
+          cmake -S "engine" -B "engine/build-ci" -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_C_COMPILER=clang -DARCHON_BUILD_CLI=ON -DARCHON_BUILD_JNI=OFF
+          cmake --build "engine/build-ci" -j"$(nproc)"
+          "engine/build-ci/archon-cli" selftest
+          "engine/build-ci/archon-cli" test
+          "engine/build-ci/archon-cli" nnue-check "android/app/src/main/assets/archon-default.nnue"
+          "engine/build-ci/archon-cli" bench 7 "android/app/src/main/assets/archon-default.nnue"
+          python3 "trainer/parity_check.py" --nnue "android/app/src/main/assets/archon-default.nnue" --cli "engine/build-ci/archon-cli"
+
+  build-apk:
+    name: Build arm64-v8a Android APK
+    runs-on: ubuntu-latest
+    needs: engine-checks
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle 8.11.1
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: '8.11.1'
+
+      - name: Ensure Android SDK 35, NDK 27.1.12297006, and CMake 3.22.1
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then
+            SDKMANAGER="$(command -v sdkmanager)"
+          fi
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          MISSING=()
+          [ -d "$SDK_ROOT/platforms/android-35" ] || MISSING+=("platforms;android-35")
+          [ -d "$SDK_ROOT/build-tools/35.0.0" ] || MISSING+=("build-tools;35.0.0")
+          [ -d "$SDK_ROOT/ndk/27.1.12297006" ] || MISSING+=("ndk;27.1.12297006")
+          [ -d "$SDK_ROOT/cmake/3.22.1" ] || MISSING+=("cmake;3.22.1")
+          if [ "${#MISSING[@]}" -gt 0 ]; then
+            "$SDKMANAGER" "${MISSING[@]}"
+          fi
+
+      - name: Run Milestone 4 JUnit tests
+        working-directory: android
+        run: gradle testDebugUnitTest --stacktrace
+
+      - name: Assemble debug-signed arm64-v8a APK
+        working-directory: android
+        run: gradle assembleDebug --stacktrace
+
+      - name: Assemble release APK when keystore secrets are configured
+        working-directory: android
+        env:
+          ARCHON_KEYSTORE_BASE64: ${{ secrets.ARCHON_KEYSTORE_BASE64 }}
+          ARCHON_KEYSTORE_PASSWORD: ${{ secrets.ARCHON_KEYSTORE_PASSWORD }}
+          ARCHON_KEY_ALIAS: ${{ secrets.ARCHON_KEY_ALIAS }}
+          ARCHON_KEY_PASSWORD: ${{ secrets.ARCHON_KEY_PASSWORD }}
+        run: |
+          if [ -n "$ARCHON_KEYSTORE_BASE64" ] && [ -n "$ARCHON_KEYSTORE_PASSWORD" ] && [ -n "$ARCHON_KEY_ALIAS" ] && [ -n "$ARCHON_KEY_PASSWORD" ]; then
+            KEYSTORE_FILE="$RUNNER_TEMP/archon-release.jks"
+            printf '%s' "$ARCHON_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_FILE"
+            trap 'rm -f "$KEYSTORE_FILE"' EXIT
+            ARCHON_KEYSTORE_PATH="$KEYSTORE_FILE" gradle assembleRelease --stacktrace
+          else
+            echo "No release keystore secrets set; keeping debug-signed ArchonChess-arm64.apk."
+          fi
+
+      - name: Stage ArchonChess-arm64.apk
+        run: |
+          if [ -f "android/app/build/outputs/apk/release/app-release.apk" ]; then
+            cp "android/app/build/outputs/apk/release/app-release.apk" "ArchonChess-arm64.apk"
+          else
+            cp "android/app/build/outputs/apk/debug/app-debug.apk" "ArchonChess-arm64.apk"
+          fi
+          ls -lh "ArchonChess-arm64.apk"
+
+      - name: Upload ArchonChess-arm64.apk
+        uses: actions/upload-artifact@v7
+        with:
+          path: ArchonChess-arm64.apk
+          archive: false
+          if-no-files-found: error

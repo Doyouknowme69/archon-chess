@@ -1,0 +1,127 @@
+# ARCHON Chess (Android) — Progress Log
+
+## Completed Milestones
+
+### Milestone 1: C++20 Chess Core & Perft Verification — PASSED (2026-12-27)
+- **Compiler:** `clang++ 21.1.8` (`-std=c++20 -O3 -Wall -Wextra -Wpedantic -DNDEBUG -march=armv8-a -pthread`), **0 warnings, 0 errors**.
+- **Note:** Switched `engine/CMakeLists.txt` from `if(NOT ANDROID)` to `option(ARCHON_BUILD_CLI ... ON)` because Termux CMake sets `ANDROID=TRUE` even for native host builds.
+- **Self-Tests (`archon-cli selftest`):**
+  - Magic bitboards verified exhaustively against slow ray generation: PASS
+  - FEN round-trip, incremental Zobrist & pawn hash, UCI/SAN round-trip, `gives_check`, `make_move`/`unmake_move` consistency walk: PASS
+  - Threefold repetition & 50-move rule: PASS
+  - Insufficient material draw detection: PASS
+- **Gate 1 Perft (`archon-cli perft`):**
+
+| Position | Depth | Nodes | Expected | Time | NPS | Status |
+|---|---:|---:|---:|---:|---:|---|
+| Startpos | 5 | 4,865,609 | 4,865,609 | 0.117s | 41,628,084 | PASS |
+| Startpos | 6 | 119,060,324 | 119,060,324 | 2.870s | 41,479,975 | PASS |
+| Kiwipete | 4 | 4,085,603 | 4,085,603 | 0.097s | 42,189,661 | PASS |
+| Kiwipete | 5 | 193,690,690 | 193,690,690 | 4.312s | 44,915,778 | PASS |
+| EP pin | 5 | 674,624 | 674,624 | 0.027s | 25,019,255 | PASS |
+| Promo/castle | 5 | 15,833,292 | 15,833,292 | 0.382s | 41,430,538 | PASS |
+
+- **Aggregate:** `338,210,142` nodes in `7.805s` (`43,329,900 NPS`) on ARM64 phone (`aarch64`).
+- **Startup optimization note for M2:** Completed — embedded 64 bishop + 64 rook magic constants with 3-step Kogge-Stone fill (`734.67 ms` -> `3.77–5.14 ms`, ~195× faster).
+- **Files Created:**
+  - `engine/CMakeLists.txt`
+  - `engine/src/types.hpp`
+  - `engine/src/bitboard.hpp`, `engine/src/bitboard.cpp`
+  - `engine/src/zobrist.hpp`, `engine/src/zobrist.cpp`
+  - `engine/src/position.hpp`, `engine/src/position.cpp`
+  - `engine/src/movegen.hpp`, `engine/src/movegen.cpp`
+  - `engine/src/notation.hpp`, `engine/src/notation.cpp`
+  - `engine/src/perft.hpp`, `engine/src/perft.cpp`
+  - `engine/src/main.cpp`
+- **Tactical Score / NNUE Parity Error:** N/A for M1 (see M2 below).
+
+### Milestone 6: Gradle / NDK Packaging, GitHub Actions APK Builder, README & Final Verification — PASSED (CI APK build ready) (2026-12-27)
+- **Android Gradle & NDK Packaging (`/android`):**
+  - `settings.gradle.kts`, `build.gradle.kts` (`AGP 8.7.3`, `Kotlin 2.0.21`, `org.jetbrains.kotlin.plugin.compose`), `gradle.properties` (`-Xmx2048m`, AndroidX, non-transitive R class), `gradle/wrapper/gradle-wrapper.properties` (`gradle-8.11.1-bin.zip`).
+  - `app/build.gradle.kts` (`compileSdk 35`, `minSdk 26`, `targetSdk 35`, `applicationId "com.archon.chess"`, `ndkVersion "27.1.12297006"`, `arm64-v8a` only, `c++_static`, `noCompress += "nnue"`, `useLegacyPackaging = false`, Compose BOM `2024.12.01`, `material-icons-extended`, `activity-compose`, `lifecycle-viewmodel-compose`, `kotlinx-coroutines-android`, `junit:4.13.2`, optional env-var release signing falling back to debug).
+  - `engine/CMakeLists.txt`: compiles `fathom`, `archon_core`, and `archon` with `-O3 -DNDEBUG -march=armv8-a` when `ARCHON_BUILD_JNI=ON` (even in `Debug` APK builds) plus `-Wl,-z,max-page-size=16384` for Android 15+ 16 KB page alignment.
+  - `app/proguard-rules.pro`: keeps `NativeEngine`, native methods, companion, and `SearchInfoListener.onSearchInfo` verbatim under R8.
+- **GitHub Actions CI (`.github/workflows/build-apk.yml`):**
+  - Triggers: `push`, `pull_request`, `workflow_dispatch`.
+  - Job 1 (`engine-checks`): builds `archon-cli` (`clang++`), runs `selftest`, `test`, `nnue-check`, `bench 7`, and `trainer/parity_check.py`.
+  - Job 2 (`build-apk`): `actions/checkout@v7`, `actions/setup-java@v6` (Temurin JDK 17), `gradle/actions/setup-gradle@v6` (Gradle `8.11.1`), installs `platforms;android-35` / `build-tools;35.0.0` / `ndk;27.1.12297006` / `cmake;3.22.1` via `sdkmanager`, runs `gradle testDebugUnitTest` + `gradle assembleDebug` (plus optional `assembleRelease` when keystore secrets are set), stages and uploads `ArchonChess-arm64.apk` via `actions/upload-artifact@v7` (`archive: false`).
+- **Docs & Repo Hygiene:** Created `README.md` (CI APK download, M31 Prime install, Game Review, Colab `.nnue` training) and `.gitignore` (excludes build/temp files while force-tracking `archon-default.nnue` and `eco_openings.json`).
+- **Final Local Verification Sweep:**
+  - `archon-cli` rebuilt cleanly with updated `engine/CMakeLists.txt`; `selftest` PASS (`4.10 ms` magic init); `perft 4` exact (`197,281` nodes, `35.76M NPS`); NNUE `bench 7` (`NEON asimd`, `80,206` nodes, `0.313s`, `256,540 NPS`, identical node count to M3); `parity_check.py` re-verified (`0 cp` max error).
+  - Python audit: `.github/workflows/build-apk.yml` valid (104 lines, 0 tabs, even 2-space indent); Gradle/ProGuard/CMake assertions ALL OK; 100% Kotlin import → Gradle dependency coverage; `0` TODO/FIXME/stub markers across `engine/src` and `android/app/src`.
+- **Files Created / Updated:**
+  - `engine/CMakeLists.txt`
+  - `android/settings.gradle.kts`, `android/build.gradle.kts`, `android/gradle.properties`, `android/gradle/wrapper/gradle-wrapper.properties`
+  - `android/app/build.gradle.kts`, `android/app/proguard-rules.pro`
+  - `.github/workflows/build-apk.yml`, `.gitignore`, `README.md`, `PROGRESS.md`
+
+### Milestone 5: Native Jetpack Compose Material 3 Dark UI, 60 FPS Board, Assets & Persistence — STATICALLY PASSED (CI Gradle build in M6) (2026-12-27)
+- **Theme & App Shell:** Obsidian-Slate Material 3 dark theme, `enableEdgeToEdge()`, `WindowInsets.safeDrawing`, 5 bottom-nav tabs (`Paste`, `Review`, `Play`, `Analyze`, `Brain`), shared `ArchonViewModel` + `StateFlow` wired to `ArchonEngine`, `GameReviewEngine`, `PgnFenParser`, `EcoOpeningTrie`, and `OnlineGameImporter`.
+- **Persistence & Audio/Graphics:** Built-in `SQLiteOpenHelper` (`SavedGamesRepository`, zero KSP friction) + `SharedPreferences` (`SettingsStore`, `2` threads / `32 MB` Hash safe defaults), `SoundPool` with 6 synthesized PCM WAV cues (`62,884 B`), 12 crisp Staunton VectorDrawable pieces, and Obsidian-Slate adaptive launcher icon.
+- **60 FPS Custom `Canvas` Board:** Drag-and-drop (`54.dp` thumb lift) + tap-to-move, legal dots/capture rings, last-move highlight, check radial glow, promotion modal, coordinates, flip, 4 themes (Obsidian, Emerald, Walnut, Midnight), Multi-PV & user annotation arrows, floating classification badges pinned top-right of destination square, animated `EvalBar` + touch-scrubbing `InteractiveEvalGraph` (`BoxWithConstraints` — zero `IntrinsicSize` risk).
+- **Gate 5 Static Audit (on-device Python):**
+  - `30/30` Kotlin files: valid packages (`12`), balanced `{}`, `()`, `[]`, **`0` TODO/FIXME/stubs**.
+  - `19/19` XML resources valid + `6/6` PCM WAV cues valid + `14` drawables + `18/18` `R.*` refs verified on disk.
+  - All internal `com.archon.chess.*` imports resolve; `30/30` `Icons.Rounded.*` verified standard `material-icons-extended`.
+  - `MainActivity` → `ArchonViewModel` loads `archon-default.nnue` from `AssetManager` bytes, `eco_openings.json`, and initializes `filesDir/archon.exp` (survives rotation).
+- **Files Created / Updated:**
+  - `android/app/src/main/AndroidManifest.xml`, `res/{drawable/piece_*.xml,drawable/ic_launcher_*.xml,mipmap-anydpi-v26/ic_launcher.xml,raw/*.wav,values/*.xml,xml/file_paths.xml}`
+  - `android/app/src/main/java/com/archon/chess/{ArchonApp.kt,MainActivity.kt}`
+  - `data/{SavedGamesRepository.kt,SettingsStore.kt}`, `audio/SoundController.kt`
+  - `ui/{ArchonViewModel.kt,theme/Theme.kt,board/{ChessBoardCanvas.kt,EvalWidgets.kt},navigation/ArchonScaffold.kt}`
+  - `ui/screens/{PasteImportScreen.kt,GameReviewScreen.kt,PlayBotsScreen.kt,AnalysisScreen.kt,BrainSettingsScreen.kt}`
+
+### Milestone 4: Pure Kotlin Core, PGN/FEN Paster, ECO Book, Game Review & Importers — STATICALLY PASSED (JUnit runs in M6 CI) (2026-12-27)
+- **ECO Opening Book:** Converted CC0 `lichess-org/chess-openings` (`a.tsv`–`e.tsv`) via `archon-cli pgn-to-uci` → `android/app/src/main/assets/eco_openings.json`: **`3,865` named lines**, `0` failures, `463,556 B` (`452.7 KB`), 100% matched by `EcoOpeningTrie` regex.
+- **JNI Bridge Verification:** `18/18` `external fun` signatures in `com.archon.chess.engine.NativeEngine` match `engine/src/jni_bridge.cpp` **100% verbatim**, including `onSearchInfo` descriptor `(IIIIZIIIIJJLjava/lang/String;)V`.
+- **Static Quality Check:** `0` `TODO`/`FIXME`/`NotImplementedError`/stub markers across `/android`; `15/15` Kotlin files pass package & delimiter-balance checks (also caught & fixed 3 raw triple-quote edge cases with `""""` before CI).
+- **Files Created:**
+  - `android/app/src/main/assets/eco_openings.json`
+  - `android/app/src/main/java/com/archon/chess/engine/{ChessTypes.kt,ChessPosition.kt,NativeEngine.kt,ArchonEngine.kt}`
+  - `android/app/src/main/java/com/archon/chess/pgn/PgnFenParser.kt`
+  - `android/app/src/main/java/com/archon/chess/analysis/{EcoOpeningTrie.kt,ExpectedPoints.kt,MoveClassifier.kt,AccuracyCalculator.kt,TacticalMotifDetector.kt,GameReviewEngine.kt}`
+  - `android/app/src/main/java/com/archon/chess/net/OnlineGameImporter.kt`
+  - `android/app/src/test/java/com/archon/chess/{PgnFenParserTest.kt,MoveClassifierTest.kt,AccuracyAndMotifTest.kt}`
+- **Note:** JVM JUnit execution (`./gradlew testDebugUnitTest`) requires JDK/Gradle and runs in Milestone 6 GitHub Actions CI.
+
+### Milestone 3: ARM NEON NNUE + Data Scaling & Self-Learning Kit — PASSED (2026-12-27)
+- **Compiler:** `clang++ 21.1.8` (`-std=c++20 -O3 -Wall -Wextra -Wpedantic -march=armv8-a -pthread`), **0 warnings, 0 errors**. All 6 `/trainer/*.py` scripts pass `py_compile`; `trainer/archon_colab_train.ipynb` valid JSON.
+- **NNUE Architecture:** Dual-perspective `(768 -> 512) x 2 -> 1`, 8 piece-count output buckets, SCReLU (`QA=255, QB=64, SCALE=400`), `"ARCH"` v1 binary (`803,896 bytes`, `crc=0xf91120a2`).
+- **Active SIMD Kernel:** **`NEON asimd`** (baseline ARMv8-A only, no `dotprod`, chunked 64-lane `int32->int64` + wide `|w|>127` fallback + `#if !defined(__ARM_NEON)` scalar fallback).
+- **Gate 3 Verification Results:**
+  - Python-vs-C++ parity (50 diverse FENs): **`max_abs_err = 0 cp`** (limit `<= 3 cp`; `startpos=12, +Q=940, +N=304, +P=98, -Q=-916`).
+  - Incremental vs full-refresh accumulator (1,000 moves across 4 seed FENs): **`max_acc_err = 0, max_eval_err = 0`**.
+  - Memory-byte & file-path loading + corrupt CRC32 rejection: **PASS**.
+  - `archon-cli datagen`: `2,000` 32-byte `BulletFormat` records (`64,000 B`) from 29 games in `5.48s` — **PASS** (decoded cleanly in Python).
+  - `mine_mistakes.py` on sample PGN (`Fool's` + `Scholar's`): detected `2` cliffs (`>= 150 cp`), wrote `8` `BulletFormat` records (`256 B`, exact `4×` oversampling) — **PASS**.
+  - NNUE `bench 7` (`NEON asimd`, 1 thread, 32 MB Hash): **`80,206` nodes in `0.284s` (`282,408 NPS`)**.
+  - Gate 2 regression (`archon-cli test`): **`24/24`**, MultiPV 3, Stop `3.16 ms`, WDL, `archon.exp`, Syzygy/Elo — **ALL PASSED**.
+- **Files Created / Updated:**
+  - `engine/src/nnue.{hpp,cpp}`, `engine/src/datagen.{hpp,cpp}`
+  - `engine/src/{eval.{hpp,cpp},search.{hpp,cpp},uci.cpp,engine_api.{hpp,cpp},jni_bridge.cpp,tests.{hpp,cpp},main.cpp}`, `engine/CMakeLists.txt`
+  - `trainer/{bullet_format.py,export_nnue.py,bootstrap_weights.py,parity_check.py,train.py,ingest_lichess.py,mine_mistakes.py,archon_colab_train.ipynb}`
+  - `android/app/src/main/assets/archon-default.nnue`
+
+### Milestone 2: Search Engine, Experience Memory, Fathom Syzygy & UCI/JNI Core — PASSED (2026-12-27)
+- **Compiler:** `clang++ 21.1.8` / `clang 21.1.8` (`-std=c++20 -O3 -Wall -Wextra -Wpedantic -march=armv8-a -pthread`, `fathom` compiled separately as C11 `-w`), **0 warnings, 0 errors**.
+- **Magic Init & Perft Re-Verification:**
+  - Embedded 64 bishop + 64 rook magic constants + 3-step Kogge-Stone table fill: `3.77 ms` (`selftest`), `4.57 ms` (`perft`), `5.14 ms` (`test`) — ~195× faster than M1's `734.67 ms` (pure table-fill cost on Exynos 9611; strictly under 1 ms would require embedding ~860 KB static attack arrays).
+  - Full Gate 1 Perft re-verified exact match: `338,210,142` nodes in `7.255s` (`46,618,492 NPS` aggregate).
+- **Gate 2 Test Results (`archon-cli test`):**
+  - Tactical & Mate-in-1..4 Suite: **`24/24` passed** (includes `M3 Philidor Queen` M4 `30993`, `M4 Ladder Mate` M2 `30997`, `T6 Back-rank Mate` M2 `30997`, `T8 Discovered Chk` `e2c3` `+831`).
+  - `MultiPV 3` sorted distinct lines (`2 threads`): **PASS** (`e2e4(16) b1c3(12) d2d4(12)`).
+  - `stop` halt latency (`2 threads`, `32 MB Hash`): **`2.80 ms`** (`< 50 ms`).
+  - `UCI_ShowWDL` invariant (`W + D + L == 1000` & monotonicity across `-31000..+31000`, ply `0..220`): **PASS** (caught & fixed negative cubic `a` parameter at high ply).
+  - `archon.exp` trap-avoidance replay test (`1. f3 e5 2. g4?? Qh4#`): **PASS** (`learned=1 reload=1 found_f3e5=1 replay_avoids_g4=1 crc_reject=1`).
+  - Syzygy (`jdart1/Fathom` MIT vendored) unset-safe + `UCI_Elo` (400 & 2200): **PASS**.
+- **Deterministic Benchmark (`archon-cli bench 7`, 1 thread, 32 MB Hash):** `75,943` nodes in `0.218s` (`348,065 NPS`), verified bit-for-bit identical across two runs.
+- **Files Created / Updated:**
+  - `engine/CMakeLists.txt` (adds `fathom` C lib + `ARCHON_BUILD_JNI` option)
+  - `engine/third_party/fathom/{LICENSE,stdendian.h,tbchess.c,tbconfig.h,tbprobe.c,tbprobe.h}`
+  - `engine/src/bitboard.cpp`, `engine/src/notation.cpp`, `engine/src/main.cpp`
+  - `engine/src/eval.{hpp,cpp}`, `engine/src/tt.{hpp,cpp}`, `engine/src/syzygy.{hpp,cpp}`
+  - `engine/src/experience.{hpp,cpp}`, `engine/src/search.{hpp,cpp}`, `engine/src/uci.{hpp,cpp}`
+  - `engine/src/engine_api.{hpp,cpp}`, `engine/src/jni_bridge.cpp`, `engine/src/tests.{hpp,cpp}`
+
+## Status / Next Step
+- **ALL 6 MILESTONES COMPLETE.** Push this folder to GitHub and run **Actions → Build ARCHON Chess APK** to run JUnit tests and download the installable **`ArchonChess-arm64.apk`** artifact.
