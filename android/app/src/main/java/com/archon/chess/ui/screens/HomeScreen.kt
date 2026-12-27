@@ -84,8 +84,11 @@ fun HomeScreen(vm: ArchonViewModel) {
     val mistakes by vm.userMistakes.collectAsState()
     val puzzleState by vm.puzzleState.collectAsState()
 
-    val masteredCourses = OpeningCourseRepository.masteredCourseCount(settings.masteredLineIds)
-    val totalCourses = OpeningCourseRepository.courses.size
+    val curatedCount by vm.curatedCourseCount.collectAsState()
+    val masteredCourses = remember(settings.masteredLineIds, curatedCount) {
+        if (curatedCount > 0) OpeningCourseRepository.masteredCourseCount(settings.masteredLineIds) else 0
+    }
+    val totalCourses = curatedCount
     val showcaseBots = remember {
         listOf("levy", "hikaru", "magnus", "tal", "judit", "rico")
             .mapNotNull { id -> BOT_PRESETS.firstOrNull { it.id == id } }

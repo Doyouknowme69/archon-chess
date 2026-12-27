@@ -39,8 +39,8 @@ class OpeningCoursesAndBotsTest {
 
         assertTrue(OpeningCourseRepository.filterCourses(Color.WHITE, OpeningFilterOption.VIRAL).any { it.id == "alien_gambit" })
         assertTrue(OpeningCourseRepository.filterCourses(Color.BLACK, OpeningFilterOption.VIRAL).any { it.id == "stafford_gambit" })
-        assertEquals("alien_gambit", OpeningCourseRepository.featuredGambit(Color.WHITE).id)
-        assertEquals("stafford_gambit", OpeningCourseRepository.featuredGambit(Color.BLACK).id)
+        assertEquals("alien_gambit", OpeningCourseRepository.featuredGambit(Color.WHITE)?.id)
+        assertEquals("stafford_gambit", OpeningCourseRepository.featuredGambit(Color.BLACK)?.id)
 
         assertTrue(OpeningCourseRepository.filterCourses(Color.WHITE, OpeningCategory.OPENING).size >= 10)
         assertTrue(OpeningCourseRepository.filterCourses(Color.WHITE, OpeningCategory.GAMBIT).size >= 12)
@@ -155,8 +155,16 @@ class OpeningCoursesAndBotsTest {
         assertTrue(txt.contains("com.archon.chess.engine.NativeEngine"))
         assertTrue(txt.contains("native <methods>;"))
         assertTrue(txt.contains("NativeEngine\$SearchInfoListener"))
+        assertTrue(txt.contains("androidx.work.impl.WorkDatabase_Impl"))
+        assertTrue(txt.contains("androidx.room.RoomDatabase"))
+        assertTrue(txt.contains("androidx.startup.**"))
         assertTrue(txt.contains("androidx.work.ListenableWorker"))
         assertTrue(txt.contains("com.archon.chess.learner.AutoLearnWorker"))
+        assertTrue(txt.contains("com.archon.chess.ArchonApp"))
+        assertTrue(txt.contains("com.archon.chess.MainActivity"))
+        assertTrue(txt.contains("com.archon.chess.CrashReportActivity"))
+        assertTrue(txt.contains("com.archon.chess.ui.ArchonViewModel"))
+        assertTrue(txt.contains("*Annotation*"))
         assertTrue(txt.contains("com.archon.chess.net.OnlineChessHub"))
         assertTrue(txt.contains("com.archon.chess.puzzles.PuzzleItem"))
     }

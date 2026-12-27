@@ -64,12 +64,20 @@ interface AnalysisEngine {
 class ArchonEngine : AnalysisEngine, AutoCloseable {
     private val native = NativeEngine()
     private val searchMutex = Mutex()
-    private var handle: Long = if (NativeEngine.isLibraryLoaded) native.nativeCreate() else 0L
+    private var handle: Long = if (NativeEngine.isLibraryLoaded) {
+        try {
+            native.nativeCreate()
+        } catch (_: Throwable) {
+            0L
+        }
+    } else 0L
 
     private val _liveLines = MutableStateFlow<List<EngineLine>>(emptyList())
     val liveLines: StateFlow<List<EngineLine>> = _liveLines.asStateFlow()
 
-    private val _nnueInfo = MutableStateFlow("Engine not initialized")
+    private val _nnueInfo = MutableStateFlow(
+        NativeEngine.loadError ?: "Engine not initialized"
+    )
     val nnueInfo: StateFlow<String> = _nnueInfo.asStateFlow()
 
     private val _expCount = MutableStateFlow(0L)
@@ -89,56 +97,86 @@ class ArchonEngine : AnalysisEngine, AutoCloseable {
 
     fun applyConfig(config: EngineConfig) {
         if (handle == 0L) return
-        native.nativeSetOptionInt(handle, "Threads", config.threads.coerceIn(1, 4))
-        native.nativeSetOptionInt(handle, "Hash", config.hashMb.coerceIn(16, 256))
-        native.nativeSetOptionInt(handle, "MultiPV", config.multiPv.coerceIn(1, 5))
-        native.nativeSetOptionBool(handle, "UCI_ShowWDL", config.showWdl)
-        native.nativeSetOptionBool(handle, "UCI_LimitStrength", config.limitStrength)
-        native.nativeSetOptionInt(handle, "UCI_Elo", config.uciElo.coerceIn(400, 2800))
-        native.nativeSetOptionBool(handle, "UseExp", config.useExp)
-        native.nativeSetUseNnue(handle, config.useNnue)
-        refreshStatus()
+        try {
+            native.nativeSetOptionInt(handle, "Threads", config.threads.coerceIn(1, 4))
+            native.nativeSetOptionInt(handle, "Hash", config.hashMb.coerceIn(16, 256))
+            native.nativeSetOptionInt(handle, "MultiPV", config.multiPv.coerceIn(1, 5))
+            native.nativeSetOptionBool(handle, "UCI_ShowWDL", config.showWdl)
+            native.nativeSetOptionBool(handle, "UCI_LimitStrength", config.limitStrength)
+            native.nativeSetOptionInt(handle, "UCI_Elo", config.uciElo.coerceIn(400, 2800))
+            native.nativeSetOptionBool(handle, "UseExp", config.useExp)
+            native.nativeSetUseNnue(handle, config.useNnue)
+            refreshStatus()
+        } catch (_: Throwable) {
+        }
     }
 
     fun newGame() {
         if (handle == 0L) return
-        native.nativeNewGame(handle)
+        try {
+            native.nativeNewGame(handle)
+        } catch (_: Throwable) {
+        }
         _liveLines.value = emptyList()
     }
 
     fun loadNnueBytes(bytes: ByteArray, label: String): Boolean {
         if (handle == 0L) return false
-        val ok = native.nativeLoadNnueBytes(handle, bytes, label)
+        val ok = try {
+            native.nativeLoadNnueBytes(handle, bytes, label)
+        } catch (_: Throwable) {
+            false
+        }
         refreshStatus()
         return ok
     }
 
     fun loadNnueFile(path: String): Boolean {
         if (handle == 0L) return false
-        val ok = native.nativeLoadNnueFile(handle, path)
+        val ok = try {
+            native.nativeLoadNnueFile(handle, path)
+        } catch (_: Throwable) {
+            false
+        }
         refreshStatus()
         return ok
     }
 
-    fun isNnueLoaded(): Boolean = handle != 0L && native.nativeIsNnueLoaded(handle)
+    fun isNnueLoaded(): Boolean = handle != 0L && try {
+        native.nativeIsNnueLoaded(handle)
+    } catch (_: Throwable) {
+        false
+    }
 
     fun loadExpFile(path: String): Boolean {
         if (handle == 0L) return false
-        val ok = native.nativeLoadExp(handle, path)
-        _expCount.value = native.nativeExpCount(handle)
-        return ok
+        return try {
+            val ok = native.nativeLoadExp(handle, path)
+            _expCount.value = native.nativeExpCount(handle)
+            ok
+        } catch (_: Throwable) {
+            false
+        }
     }
 
     fun saveExpFile(path: String): Boolean {
         if (handle == 0L) return false
-        val ok = native.nativeSaveExp(handle, path)
-        _expCount.value = native.nativeExpCount(handle)
-        return ok
+        return try {
+            val ok = native.nativeSaveExp(handle, path)
+            _expCount.value = native.nativeExpCount(handle)
+            ok
+        } catch (_: Throwable) {
+            false
+        }
     }
 
     fun setSyzygyPath(path: String): Boolean {
         if (handle == 0L) return false
-        return native.nativeSetSyzygyPath(handle, path)
+        return try {
+            native.nativeSetSyzygyPath(handle, path)
+        } catch (_: Throwable) {
+            false
+        }
     }
 
     suspend fun teachFromGame(
@@ -250,21 +288,34 @@ class ArchonEngine : AnalysisEngine, AutoCloseable {
 
     override fun stop() {
         if (handle != 0L) {
-            native.nativeStop(handle)
+            try {
+                native.nativeStop(handle)
+            } catch (_: Throwable) {
+            }
         }
     }
 
     fun refreshStatus() {
-        if (handle == 0L) return
-        _nnueInfo.value = native.nativeNnueInfo(handle)
-        _expCount.value = native.nativeExpCount(handle)
+        if (handle == 0L) {
+            _nnueInfo.value = NativeEngine.loadError ?: "Engine not initialized"
+            return
+        }
+        try {
+            _nnueInfo.value = native.nativeNnueInfo(handle)
+            _expCount.value = native.nativeExpCount(handle)
+        } catch (_: Throwable) {
+        }
     }
 
     override fun close() {
         if (handle != 0L) {
-            native.nativeStop(handle)
-            native.nativeDestroy(handle)
-            handle = 0L
+            try {
+                native.nativeStop(handle)
+                native.nativeDestroy(handle)
+            } catch (_: Throwable) {
+            } finally {
+                handle = 0L
+            }
         }
     }
 }

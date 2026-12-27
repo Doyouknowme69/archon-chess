@@ -69,11 +69,17 @@ class NativeEngine {
         var isLibraryLoaded: Boolean = false
             private set
 
+        @Volatile
+        var loadError: String? = null
+            private set
+
         init {
             isLibraryLoaded = try {
                 System.loadLibrary("archon")
+                loadError = null
                 true
-            } catch (_: UnsatisfiedLinkError) {
+            } catch (t: Throwable) {
+                loadError = "${t.javaClass.simpleName}: ${t.message ?: "Failed to load libarchon.so"}"
                 false
             }
         }

@@ -35,29 +35,37 @@ class ConnectivityObserver(context: Context) {
                 .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
                 .build()
             cm?.registerNetworkCallback(req, callback)
-        } catch (_: Exception) {
-            // Safe fallback on restricted test environments
+        } catch (_: Throwable) {
+            // Safe fallback on restricted Android ROMs or test environments
         }
     }
 
     fun checkOnlineNow(): Boolean {
-        val manager = cm ?: return false
-        val active = manager.activeNetwork ?: return false
-        val caps = manager.getNetworkCapabilities(active) ?: return false
-        return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+        return try {
+            val manager = cm ?: return false
+            val active = manager.activeNetwork ?: return false
+            val caps = manager.getNetworkCapabilities(active) ?: return false
+            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+        } catch (_: Throwable) {
+            false
+        }
     }
 
     fun isWifiConnected(): Boolean {
-        val manager = cm ?: return false
-        val active = manager.activeNetwork ?: return false
-        val caps = manager.getNetworkCapabilities(active) ?: return false
-        return caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+        return try {
+            val manager = cm ?: return false
+            val active = manager.activeNetwork ?: return false
+            val caps = manager.getNetworkCapabilities(active) ?: return false
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+        } catch (_: Throwable) {
+            false
+        }
     }
 
     fun unregister() {
         try {
             cm?.unregisterNetworkCallback(callback)
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
         }
     }
 }

@@ -12,31 +12,37 @@ import java.io.File
  */
 object OpeningCourseRepository {
 
+    @Volatile
     private var loadedCourses: List<OpeningCourse>? = null
 
+    @Volatile
+    private var diskProbeDone: Boolean = false
+
     val courses: List<OpeningCourse>
-        get() = loadedCourses ?: loadFallbackFromDisk()
+        get() = loadedCourses ?: if (diskProbeDone) emptyList() else loadFallbackFromDisk()
 
     val totalLineCount: Int
         get() = courses.sumOf { it.lines.size }
 
     fun loadFromJson(jsonText: String): List<OpeningCourse> {
-        val parsed = parseCuratedJson(jsonText)
+        val parsed = runCatching { parseCuratedJson(jsonText) }.getOrDefault(emptyList())
         if (parsed.isNotEmpty()) {
             loadedCourses = parsed
+            diskProbeDone = true
         }
         return courses
     }
 
     /** Used by JVM unit tests when Android `AssetManager` is unavailable. */
     private fun loadFallbackFromDisk(): List<OpeningCourse> {
+        diskProbeDone = true
         val candidates = listOf(
             File("src/main/assets/curated_openings.json"),
             File("app/src/main/assets/curated_openings.json"),
             File("android/app/src/main/assets/curated_openings.json")
         )
         val file = candidates.firstOrNull { it.exists() } ?: return emptyList()
-        val parsed = parseCuratedJson(file.readText(Charsets.UTF_8))
+        val parsed = runCatching { parseCuratedJson(file.readText(Charsets.UTF_8)) }.getOrDefault(emptyList())
         loadedCourses = parsed
         return parsed
     }
@@ -58,11 +64,11 @@ object OpeningCourseRepository {
             }
         }
 
-    fun featuredGambit(side: Color): OpeningCourse =
+    fun featuredGambit(side: Color): OpeningCourse? =
         if (side == Color.WHITE) {
-            courses.firstOrNull { it.id == "alien_gambit" } ?: courses.first()
+            courses.firstOrNull { it.id == "alien_gambit" } ?: courses.firstOrNull()
         } else {
-            courses.firstOrNull { it.id == "stafford_gambit" } ?: courses.first()
+            courses.firstOrNull { it.id == "stafford_gambit" } ?: courses.firstOrNull()
         }
 
     fun keyPreviewPosition(course: OpeningCourse): Pair<ChessPosition, String?> {
@@ -193,7 +199,8 @@ object OpeningCourseRepository {
                         't' -> sb.append('\t')
                         'u' -> {
                             if (pos + 4 <= src.length) {
-                                sb.append(src.substring(pos, pos + 4).toInt(16).toChar())
+                                val code = src.substring(pos, pos + 4).toIntOrNull(16)
+                                if (code != null) sb.append(code.toChar())
                                 pos += 4
                             }
                         }

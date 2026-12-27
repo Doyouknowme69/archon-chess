@@ -62,24 +62,29 @@ class AutoLearnWorker(
     companion object {
         private const val UNIQUE_WORK_NAME = "archon_wifi_auto_learn"
 
-        fun setScheduled(context: Context, enabled: Boolean) {
-            val wm = WorkManager.getInstance(context.applicationContext)
-            if (!enabled) {
-                wm.cancelUniqueWork(UNIQUE_WORK_NAME)
-                return
+        fun setScheduled(context: Context, enabled: Boolean): Boolean {
+            return try {
+                val wm = WorkManager.getInstance(context.applicationContext)
+                if (!enabled) {
+                    wm.cancelUniqueWork(UNIQUE_WORK_NAME)
+                    return true
+                }
+                val constraints = Constraints.Builder()
+                    .setRequiredNetworkType(NetworkType.UNMETERED) // Wi-Fi only
+                    .setRequiresBatteryNotLow(true)
+                    .build()
+                val req = PeriodicWorkRequestBuilder<AutoLearnWorker>(12, TimeUnit.HOURS)
+                    .setConstraints(constraints)
+                    .build()
+                wm.enqueueUniquePeriodicWork(
+                    UNIQUE_WORK_NAME,
+                    ExistingPeriodicWorkPolicy.KEEP,
+                    req
+                )
+                true
+            } catch (_: Throwable) {
+                false
             }
-            val constraints = Constraints.Builder()
-                .setRequiredNetworkType(NetworkType.UNMETERED) // Wi-Fi only
-                .setRequiresBatteryNotLow(true)
-                .build()
-            val req = PeriodicWorkRequestBuilder<AutoLearnWorker>(12, TimeUnit.HOURS)
-                .setConstraints(constraints)
-                .build()
-            wm.enqueueUniquePeriodicWork(
-                UNIQUE_WORK_NAME,
-                ExistingPeriodicWorkPolicy.KEEP,
-                req
-            )
         }
     }
 }

@@ -75,6 +75,11 @@ class SavedGamesRepository(context: Context) :
         }
     }
 
+    override fun onDowngrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        // Keep existing tables intact rather than crashing with SQLiteException.
+        onCreate(db)
+    }
+
     private fun createV2Tables(db: SQLiteDatabase) {
         db.execSQL(
             """
@@ -175,30 +180,33 @@ class SavedGamesRepository(context: Context) :
 
     fun getAll(limit: Int = 100): List<SavedGameRecord> {
         val out = ArrayList<SavedGameRecord>()
-        readableDatabase.rawQuery(
-            "SELECT id, title, white, black, result, opening, pgn, source, white_acc, black_acc, mistake_count, is_archon_loss, created_at " +
-                "FROM saved_games ORDER BY created_at DESC LIMIT ?",
-            arrayOf(limit.toString())
-        ).use { c ->
-            while (c.moveToNext()) {
-                out.add(
-                    SavedGameRecord(
-                        id = c.getLong(0),
-                        title = c.getString(1),
-                        white = c.getString(2),
-                        black = c.getString(3),
-                        result = c.getString(4),
-                        opening = c.getString(5),
-                        pgn = c.getString(6),
-                        source = c.getString(7),
-                        whiteAccuracy = if (c.isNull(8)) null else c.getDouble(8),
-                        blackAccuracy = if (c.isNull(9)) null else c.getDouble(9),
-                        mistakeCount = c.getInt(10),
-                        isArchonLoss = c.getInt(11) != 0,
-                        createdAtMs = c.getLong(12)
+        try {
+            readableDatabase.rawQuery(
+                "SELECT id, title, white, black, result, opening, pgn, source, white_acc, black_acc, mistake_count, is_archon_loss, created_at " +
+                    "FROM saved_games ORDER BY created_at DESC LIMIT ?",
+                arrayOf(limit.toString())
+            ).use { c ->
+                while (c.moveToNext()) {
+                    out.add(
+                        SavedGameRecord(
+                            id = c.getLong(0),
+                            title = c.getString(1),
+                            white = c.getString(2),
+                            black = c.getString(3),
+                            result = c.getString(4),
+                            opening = c.getString(5),
+                            pgn = c.getString(6),
+                            source = c.getString(7),
+                            whiteAccuracy = if (c.isNull(8)) null else c.getDouble(8),
+                            blackAccuracy = if (c.isNull(9)) null else c.getDouble(9),
+                            mistakeCount = c.getInt(10),
+                            isArchonLoss = c.getInt(11) != 0,
+                            createdAtMs = c.getLong(12)
+                        )
                     )
-                )
+                }
             }
+        } catch (_: Throwable) {
         }
         return out
     }
@@ -218,10 +226,14 @@ class SavedGamesRepository(context: Context) :
 
     // --- Deduplication Keys ---
     fun isGameSeen(gameKey: String): Boolean {
-        readableDatabase.rawQuery(
-            "SELECT 1 FROM analyzed_games_seen WHERE game_key = ? LIMIT 1",
-            arrayOf(gameKey)
-        ).use { c -> return c.moveToFirst() }
+        return try {
+            readableDatabase.rawQuery(
+                "SELECT 1 FROM analyzed_games_seen WHERE game_key = ? LIMIT 1",
+                arrayOf(gameKey)
+            ).use { c -> c.moveToFirst() }
+        } catch (_: Throwable) {
+            false
+        }
     }
 
     fun markGameSeen(gameKey: String, source: String) {
@@ -251,23 +263,27 @@ class SavedGamesRepository(context: Context) :
     }
 
     fun getLatestCachedPuzzle(source: PuzzleSource): PuzzleItem? {
-        readableDatabase.rawQuery(
-            "SELECT id, source, title, fen, solution_uci, rating, themes, explanation, date_key " +
-                "FROM cached_puzzles WHERE source = ? ORDER BY created_at DESC LIMIT 1",
-            arrayOf(source.name)
-        ).use { c ->
-            if (!c.moveToFirst()) return null
-            return PuzzleItem(
-                id = c.getString(0),
-                source = PuzzleSource.entries.firstOrNull { it.name == c.getString(1) } ?: PuzzleSource.OFFLINE,
-                title = c.getString(2),
-                fen = c.getString(3),
-                solutionUci = c.getString(4).split(' ').filter { it.isNotBlank() },
-                rating = c.getInt(5),
-                themes = c.getString(6).split('|').filter { it.isNotBlank() },
-                explanation = c.getString(7),
-                dateKey = c.getString(8)
-            )
+        return try {
+            readableDatabase.rawQuery(
+                "SELECT id, source, title, fen, solution_uci, rating, themes, explanation, date_key " +
+                    "FROM cached_puzzles WHERE source = ? ORDER BY created_at DESC LIMIT 1",
+                arrayOf(source.name)
+            ).use { c ->
+                if (!c.moveToFirst()) return null
+                PuzzleItem(
+                    id = c.getString(0),
+                    source = PuzzleSource.entries.firstOrNull { it.name == c.getString(1) } ?: PuzzleSource.OFFLINE,
+                    title = c.getString(2),
+                    fen = c.getString(3),
+                    solutionUci = c.getString(4).split(' ').filter { it.isNotBlank() },
+                    rating = c.getInt(5),
+                    themes = c.getString(6).split('|').filter { it.isNotBlank() },
+                    explanation = c.getString(7),
+                    dateKey = c.getString(8)
+                )
+            }
+        } catch (_: Throwable) {
+            null
         }
     }
 
@@ -299,38 +315,41 @@ class SavedGamesRepository(context: Context) :
 
     fun getAllMistakes(limit: Int = 200): List<UserMistakeRecord> {
         val out = ArrayList<UserMistakeRecord>()
-        readableDatabase.rawQuery(
-            "SELECT id, game_key, platform, opponent, time_class, played_at_ms, remaining_clock_sec, " +
-                "time_trouble_tag, phase, eco, opening_name, motif, fen_before, played_uci, played_san, " +
-                "best_uci, best_san, cp_drop, solved FROM user_mistakes ORDER BY played_at_ms DESC LIMIT ?",
-            arrayOf(limit.toString())
-        ).use { c ->
-            while (c.moveToNext()) {
-                val tag = TimeTroubleTag.entries.firstOrNull { it.name == c.getString(7) } ?: TimeTroubleTag.NORMAL
-                out.add(
-                    UserMistakeRecord(
-                        id = c.getLong(0),
-                        gameKey = c.getString(1),
-                        platform = c.getString(2),
-                        opponent = c.getString(3),
-                        timeClass = c.getString(4),
-                        playedAtMs = c.getLong(5),
-                        remainingClockSec = if (c.isNull(6)) null else c.getInt(6),
-                        timeTroubleTag = tag,
-                        phase = c.getString(8),
-                        eco = c.getString(9),
-                        openingName = c.getString(10),
-                        motif = c.getString(11),
-                        fenBefore = c.getString(12),
-                        playedUci = c.getString(13),
-                        playedSan = c.getString(14),
-                        bestUci = c.getString(15),
-                        bestSan = c.getString(16),
-                        cpDrop = c.getInt(17),
-                        solved = c.getInt(18) != 0
+        try {
+            readableDatabase.rawQuery(
+                "SELECT id, game_key, platform, opponent, time_class, played_at_ms, remaining_clock_sec, " +
+                    "time_trouble_tag, phase, eco, opening_name, motif, fen_before, played_uci, played_san, " +
+                    "best_uci, best_san, cp_drop, solved FROM user_mistakes ORDER BY played_at_ms DESC LIMIT ?",
+                arrayOf(limit.toString())
+            ).use { c ->
+                while (c.moveToNext()) {
+                    val tag = TimeTroubleTag.entries.firstOrNull { it.name == c.getString(7) } ?: TimeTroubleTag.NORMAL
+                    out.add(
+                        UserMistakeRecord(
+                            id = c.getLong(0),
+                            gameKey = c.getString(1),
+                            platform = c.getString(2),
+                            opponent = c.getString(3),
+                            timeClass = c.getString(4),
+                            playedAtMs = c.getLong(5),
+                            remainingClockSec = if (c.isNull(6)) null else c.getInt(6),
+                            timeTroubleTag = tag,
+                            phase = c.getString(8),
+                            eco = c.getString(9),
+                            openingName = c.getString(10),
+                            motif = c.getString(11),
+                            fenBefore = c.getString(12),
+                            playedUci = c.getString(13),
+                            playedSan = c.getString(14),
+                            bestUci = c.getString(15),
+                            bestSan = c.getString(16),
+                            cpDrop = c.getInt(17),
+                            solved = c.getInt(18) != 0
+                        )
                     )
-                )
+                }
             }
+        } catch (_: Throwable) {
         }
         return out
     }
@@ -369,24 +388,27 @@ class SavedGamesRepository(context: Context) :
 
     fun getAutoLearnLogs(limit: Int = 20): List<AutoLearnLogRecord> {
         val out = ArrayList<AutoLearnLogRecord>()
-        readableDatabase.rawQuery(
-            "SELECT id, timestamp_ms, games_studied, good_patterns, traps_avoided, exp_total, summary " +
-                "FROM auto_learn_logs ORDER BY timestamp_ms DESC LIMIT ?",
-            arrayOf(limit.toString())
-        ).use { c ->
-            while (c.moveToNext()) {
-                out.add(
-                    AutoLearnLogRecord(
-                        id = c.getLong(0),
-                        timestampMs = c.getLong(1),
-                        gamesStudied = c.getInt(2),
-                        goodPatterns = c.getInt(3),
-                        trapsAvoided = c.getInt(4),
-                        expTotal = c.getLong(5),
-                        summary = c.getString(6)
+        try {
+            readableDatabase.rawQuery(
+                "SELECT id, timestamp_ms, games_studied, good_patterns, traps_avoided, exp_total, summary " +
+                    "FROM auto_learn_logs ORDER BY timestamp_ms DESC LIMIT ?",
+                arrayOf(limit.toString())
+            ).use { c ->
+                while (c.moveToNext()) {
+                    out.add(
+                        AutoLearnLogRecord(
+                            id = c.getLong(0),
+                            timestampMs = c.getLong(1),
+                            gamesStudied = c.getInt(2),
+                            goodPatterns = c.getInt(3),
+                            trapsAvoided = c.getInt(4),
+                            expTotal = c.getLong(5),
+                            summary = c.getString(6)
+                        )
                     )
-                )
+                }
             }
+        } catch (_: Throwable) {
         }
         return out
     }

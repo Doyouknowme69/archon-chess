@@ -430,8 +430,8 @@ fun OpeningCoursesScreen(vm: ArchonViewModel) {
                     course = featured,
                     boardTheme = settings.boardTheme,
                     miniBitmaps = miniBitmaps,
-                    onLearn = { vm.startOpeningLine(featured, featured.lines.first(), OpeningMode.LEARN) },
-                    onPractice = { vm.startOpeningLine(featured, featured.lines.first(), OpeningMode.PRACTICE) }
+                    onLearn = { featured.lines.firstOrNull()?.let { ln -> vm.startOpeningLine(featured, ln, OpeningMode.LEARN) } },
+                    onPractice = { featured.lines.firstOrNull()?.let { ln -> vm.startOpeningLine(featured, ln, OpeningMode.PRACTICE) } }
                 )
             }
         }
@@ -631,7 +631,7 @@ private fun OpeningStudioCard(
     val catColor = categoryColor(course.category)
     val allMastered = course.lines.all { it.id in masteredLineIds }
     val (previewPos, previewLastUci) = remember(course.id) { OpeningCourseRepository.keyPreviewPosition(course) }
-    val primaryLine = course.lines.first()
+    val primaryLine = course.lines.firstOrNull() ?: return
 
     Column(
         modifier = Modifier

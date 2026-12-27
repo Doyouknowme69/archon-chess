@@ -154,7 +154,10 @@ class ArchonViewModel(application: Application) : AndroidViewModel(application) 
     private val connectivity = ConnectivityObserver(application)
     private val dialogueEngine = BotDialogueEngine()
 
+    @Volatile
     private var ecoTrie = EcoOpeningTrie()
+
+    @Volatile
     private var activeReviewEngine: GameReviewEngine = GameReviewEngine(engine, ecoTrie)
 
     private val expFile = File(application.filesDir, "archon.exp")
@@ -213,7 +216,7 @@ class ArchonViewModel(application: Application) : AndroidViewModel(application) 
     private val _ecoEntryCount = MutableStateFlow(0)
     val ecoEntryCount: StateFlow<Int> = _ecoEntryCount.asStateFlow()
 
-    private val _curatedCourseCount = MutableStateFlow(OpeningCourseRepository.courses.size)
+    private val _curatedCourseCount = MutableStateFlow(0)
     val curatedCourseCount: StateFlow<Int> = _curatedCourseCount.asStateFlow()
 
     // Analysis Board
@@ -276,66 +279,86 @@ class ArchonViewModel(application: Application) : AndroidViewModel(application) 
 
     private fun bootstrapAssetsAndStorage() {
         viewModelScope.launch(Dispatchers.IO) {
-            val app = getApplication<Application>()
-            val s = _settings.value
+            try {
+                val app = getApplication<Application>()
+                val s = _settings.value
 
-            engine.applyConfig(
-                EngineConfig(
-                    threads = s.threads,
-                    hashMb = s.hashMb,
-                    multiPv = 3,
-                    showWdl = true,
-                    useExp = s.useExp,
-                    useNnue = s.useNnue
+                engine.applyConfig(
+                    EngineConfig(
+                        threads = s.threads,
+                        hashMb = s.hashMb,
+                        multiPv = 3,
+                        showWdl = true,
+                        useExp = s.useExp,
+                        useNnue = s.useNnue
+                    )
                 )
-            )
 
-            var nnueLoaded = false
-            if (s.customNnuePath.isNotBlank() && File(s.customNnuePath).exists()) {
-                nnueLoaded = engine.loadNnueFile(s.customNnuePath)
-            }
-            if (!nnueLoaded) {
+                var nnueLoaded = false
+                if (s.customNnuePath.isNotBlank() && File(s.customNnuePath).exists()) {
+                    nnueLoaded = engine.loadNnueFile(s.customNnuePath)
+                }
+                if (!nnueLoaded) {
+                    try {
+                        val bytes = app.assets.open("archon-default.nnue").use { it.readBytes() }
+                        engine.loadNnueBytes(bytes, "archon-default.nnue")
+                    } catch (_: Throwable) {
+                        engine.refreshStatus()
+                    }
+                }
+
                 try {
-                    val bytes = app.assets.open("archon-default.nnue").use { it.readBytes() }
-                    engine.loadNnueBytes(bytes, "archon-default.nnue")
-                } catch (_: Exception) {
-                    engine.refreshStatus()
+                    if (expFile.exists()) {
+                        engine.loadExpFile(expFile.absolutePath)
+                    } else {
+                        engine.saveExpFile(expFile.absolutePath)
+                    }
+                } catch (_: Throwable) {
                 }
-            }
 
-            if (expFile.exists()) {
-                engine.loadExpFile(expFile.absolutePath)
-            } else {
-                engine.saveExpFile(expFile.absolutePath)
-            }
-
-            if (s.syzygyPath.isNotBlank()) {
-                val active = engine.setSyzygyPath(s.syzygyPath)
-                _analysisState.update {
-                    it.copy(syzygyStatus = if (active) "Active: ${File(s.syzygyPath).name}" else "No .rtbw files found")
+                if (s.syzygyPath.isNotBlank()) {
+                    try {
+                        val active = engine.setSyzygyPath(s.syzygyPath)
+                        _analysisState.update {
+                            it.copy(syzygyStatus = if (active) "Active: ${File(s.syzygyPath).name}" else "No .rtbw files found")
+                        }
+                    } catch (_: Throwable) {
+                    }
                 }
-            }
 
-            try {
-                val curatedJson = app.assets.open("curated_openings.json").bufferedReader(Charsets.UTF_8).use { it.readText() }
-                val loadedCurated = OpeningCourseRepository.loadFromJson(curatedJson)
-                _curatedCourseCount.value = loadedCurated.size
-            } catch (_: Exception) {
-                // Keep disk/empty safely if asset missing
-            }
+                try {
+                    val curatedJson = app.assets.open("curated_openings.json").bufferedReader(Charsets.UTF_8).use { it.readText() }
+                    val loadedCurated = OpeningCourseRepository.loadFromJson(curatedJson)
+                    _curatedCourseCount.value = loadedCurated.size
+                } catch (_: Throwable) {
+                    // Keep empty safely if asset missing or malformed
+                }
 
-            try {
-                val ecoJson = app.assets.open("eco_openings.json").bufferedReader(Charsets.UTF_8).use { it.readText() }
-                ecoTrie = EcoOpeningTrie.fromCompactJson(ecoJson)
-                _ecoEntryCount.value = ecoTrie.entryCount
-                activeReviewEngine = GameReviewEngine(engine, ecoTrie)
-                updateAnalysisOpening()
-            } catch (_: Exception) {
-                // Keep empty Trie safely if asset missing
-            }
+                var loadedEco = false
+                try {
+                    val ecoJson = app.assets.open("eco_openings.json").bufferedReader(Charsets.UTF_8).use { it.readText() }
+                    ecoTrie = EcoOpeningTrie.fromCompactJson(ecoJson)
+                    _ecoEntryCount.value = ecoTrie.entryCount
+                    activeReviewEngine = GameReviewEngine(engine, ecoTrie)
+                    loadedEco = true
+                } catch (_: Throwable) {
+                    // Keep empty Trie safely if asset missing or malformed
+                }
 
-            engine.refreshStatus()
-            _engineReady.value = engine.isAvailable
+                engine.refreshStatus()
+                _engineReady.value = engine.isAvailable
+
+                if (loadedEco) {
+                    withContext(Dispatchers.Main) {
+                        updateAnalysisOpening()
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (t: Throwable) {
+                com.archon.chess.ArchonApp.reportNonFatalStartupIssue(getApplication(), "bootstrap", t)
+                _engineReady.value = false
+            }
         }
     }
 
@@ -466,7 +489,13 @@ class ArchonViewModel(application: Application) : AndroidViewModel(application) 
 
     private fun refreshSavedGames() {
         viewModelScope.launch(Dispatchers.IO) {
-            _savedGames.value = repository.getAll()
+            try {
+                _savedGames.value = repository.getAll()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (t: Throwable) {
+                com.archon.chess.ArchonApp.reportNonFatalStartupIssue(getApplication(), "saved_games", t)
+            }
         }
     }
 
@@ -1809,24 +1838,36 @@ class ArchonViewModel(application: Application) : AndroidViewModel(application) 
     // -------------------------------------------------------------------------
     private fun refreshMistakesAndLogs() {
         viewModelScope.launch(Dispatchers.IO) {
-            _userMistakes.value = repository.getAllMistakes()
-            _autoLearnLogs.value = repository.getAutoLearnLogs()
+            try {
+                _userMistakes.value = repository.getAllMistakes()
+                _autoLearnLogs.value = repository.getAutoLearnLogs()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (t: Throwable) {
+                com.archon.chess.ArchonApp.reportNonFatalStartupIssue(getApplication(), "mistakes_logs", t)
+            }
         }
     }
 
     private fun loadInitialPuzzleAndCaches() {
         viewModelScope.launch(Dispatchers.IO) {
-            val liCached = repository.getLatestCachedPuzzle(PuzzleSource.LICHESS_DAILY)
-            val ccCached = repository.getLatestCachedPuzzle(PuzzleSource.CHESS_COM_DAILY)
-            val first = OfflinePuzzleRepository.pickForRating(_settings.value.puzzleElo, _settings.value.solvedPuzzleIds)
-            withContext(Dispatchers.Main) {
-                _puzzleState.value = PuzzleUiState(
-                    activePuzzle = first,
-                    position = ChessPosition.fromFen(first.fen) ?: ChessPosition.startpos(),
-                    lichessDaily = liCached,
-                    chessComDaily = ccCached,
-                    feedback = "Find the winning move (${first.themes.joinToString(", ")})."
-                )
+            try {
+                val liCached = repository.getLatestCachedPuzzle(PuzzleSource.LICHESS_DAILY)
+                val ccCached = repository.getLatestCachedPuzzle(PuzzleSource.CHESS_COM_DAILY)
+                val first = OfflinePuzzleRepository.pickForRating(_settings.value.puzzleElo, _settings.value.solvedPuzzleIds)
+                withContext(Dispatchers.Main) {
+                    _puzzleState.value = PuzzleUiState(
+                        activePuzzle = first,
+                        position = ChessPosition.fromFen(first.fen) ?: ChessPosition.startpos(),
+                        lichessDaily = liCached,
+                        chessComDaily = ccCached,
+                        feedback = "Find the winning move (${first.themes.joinToString(", ")})."
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (t: Throwable) {
+                com.archon.chess.ArchonApp.reportNonFatalStartupIssue(getApplication(), "init_puzzle", t)
             }
         }
     }
@@ -2380,8 +2421,14 @@ class ArchonViewModel(application: Application) : AndroidViewModel(application) 
 
     fun setAutoLearnWifiEnabled(enabled: Boolean) {
         updateSettings { it.copy(autoLearnWifiEnabled = enabled) }
-        AutoLearnWorker.setScheduled(getApplication(), enabled)
-        postBanner(if (enabled) "Auto-Study scheduled on Wi-Fi (every 12h)." else "Wi-Fi Auto-Study paused.")
+        val scheduled = AutoLearnWorker.setScheduled(getApplication(), enabled)
+        postBanner(
+            when {
+                !scheduled -> "Background scheduler unavailable on this device."
+                enabled -> "Auto-Study scheduled on Wi-Fi (every 12h)."
+                else -> "Wi-Fi Auto-Study paused."
+            }
+        )
     }
 
     fun buildAutoCorpusShareIntent(): Intent? {

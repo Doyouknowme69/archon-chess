@@ -35,6 +35,16 @@
   - `engine/src/main.cpp`
 - **Tactical Score / NNUE Parity Error:** N/A for M1 (see M2 below).
 
+### Milestone 10.1: Cold-Start Crash Audit (Release APK / Android 12) & Built-in Crash Reporter — STATICALLY PASSED (2026-12-27)
+- **Root Cause Found (R8 full mode + WorkManager 2.10.0):** `androidx.work:work-runtime-ktx:2.10.0` (added in M9) auto-initializes via `androidx.startup.InitializationProvider` **before** `Application.onCreate()` and reflectively instantiates `androidx.work.impl.WorkDatabase_Impl.<init>()`. With `isMinifyEnabled = true` on AGP 8.7.3 R8 full mode, `proguard-rules.pro` lacked explicit keep rules for `WorkDatabase_Impl`, `WorkDatabase`, `RoomDatabase`, `androidx.work.**`, `androidx.startup.**`, `*Annotation*`, `ArchonApp`, `MainActivity`, `CrashReportActivity`, `ArchonViewModel`, and core data models.
+- **Additional Startup Hardening:**
+  - `AndroidManifest.xml`: set `android:allowBackup="false"` (prevents stale DB backup restores) and registered isolated `:crash` `CrashReportActivity`.
+  - `ArchonApp.kt` + `CrashReportActivity.kt`: pure-Android crash reporter (zero Compose/JNI/JSON/WorkManager) installing `Thread.setDefaultUncaughtExceptionHandler` in `attachBaseContext()` + `onCreate()`, persisting device/SDK/ABI/thread/stacktrace to `filesDir/last_crash.txt`, and showing scrollable monospace stack trace with **Copy Error Log** & **Restart App**.
+  - `OpeningCourseRepository.kt` / `HomeScreen.kt` / `OpeningCoursesScreen.kt`: made `loadedCourses` `@Volatile`, eliminated main-thread disk probes during init/composition, made `featuredGambit()` nullable (`firstOrNull()`), guarded `lines.firstOrNull()` and `toIntOrNull(16)`.
+  - `ArchonViewModel.kt`, `NativeEngine.kt`, `ArchonEngine.kt`, `ConnectivityObserver.kt`, `AutoLearnWorker.kt`, `SoundController.kt`, `SavedGamesRepository.kt`: guarded startup asset/DB/JNI/WorkManager/Connectivity/SoundPool calls cleanly against `Throwable`; marked `ecoTrie` & `activeReviewEngine` `@Volatile`; moved `updateAnalysisOpening()` back onto `Dispatchers.Main`; added idempotent `onDowngrade`.
+  - `themes.xml`: aligned splash/window background to `#FF0E1014`.
+- **Audit Verified:** `53/53` Kotlin files balanced, `41/41` XMLs valid, `40/40` `R.*` refs resolved, `18/18` JNI signatures exact, `0` TODOs/`getIdentifier`/deprecated icons, `78/78` curated & `3,865/3,865` ECO JSON parsed cleanly (incl. exact Kotlin `JsonReader` & regex parity), fresh v2 & v1→v2 SQLite schemas pass `sqlite3`, `minSdk = 26` natively supports `java.time.*`.
+
 ### Milestone 10: Public v1.0 Release — 3,865-Line Playable World Opening Encyclopedia, 78 Curated Courses, GitHub Releases Auto-Publish & Security Audit — STATICALLY PASSED (CI launch ready) (2026-12-27)
 - **Full World Opening Encyclopedia (`assets/eco_openings.json` + `EcoOpeningTrie.kt` + `OpeningMoveExplainer.kt`):**
   - Upgraded `eco_openings.json` (`525,396 B`, **`3,865` entries**, `0` illegal in `archon-cli perft 1`) with auto-derived `side` (`w`/`b`) and `category` (`OPENING`, `GAMBIT`, `TRAP`, `DEFENSE`, `ATTACK`).
