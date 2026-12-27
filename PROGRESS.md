@@ -35,6 +35,26 @@
   - `engine/src/main.cpp`
 - **Tactical Score / NNUE Parity Error:** N/A for M1 (see M2 below).
 
+### Milestone 7: Critical Touch Fix, Pass & Play, 3-Mode Play, Home Hub, Bot Portraits, Splash & UI Overhaul — STATICALLY PASSED (CI build pending) (2026-12-27)
+- **Critical Piece-Movement Fix:**
+  - Replaced conflicting dual `.pointerInput(...)` (`detectTapGestures` + `detectDragGestures`) in `ChessBoardCanvas.kt` with **one unified `awaitEachGesture` inside `pointerInput(Unit)`** using `rememberUpdatedState(...)` for all inputs (`position`, `legalMoves`, `flipped`, `faceToFace`, `interactive`, `arrowDrawMode`, `haptics`, callbacks) and `LaunchedEffect(fenKey)` to clear stale selection without restarting the gesture handler.
+  - Wrapped `ArchonViewModel.triggerBotMove()` in `try / catch (CancellationException) / catch / finally { engineThinking = false }` and factored pure `PlaySessionLogic` so human input can never stay locked.
+  - Added `PlaySessionTest.kt` (6 JUnit tests covering White turn → Black engine trigger, Black human reply after White engine opening, Pass & Play alternating moves without engine, invalid-move unlock safety, captured material diff, and timeout flag/formatting).
+- **New Flagship Modes & UI Overhaul:**
+  - **Home Hub (`HomeScreen.kt`):** Obsidian-to-Emerald/Gold hero header with ARCHON crest, `ARM NEON • Ready` pill, Quick Play CTA, overlapping bot portraits card, 2×2 mode grid, and Recent Games horizontal strip. Bottom nav reordered to `Home`, `Play`, `Review`, `Analyze`, `Brain` with smooth `AnimatedContent` transitions.
+  - **3-Mode Play (`PlayBotsScreen.kt` + `PlaySessionLogic.kt`):** *Bots* (6 illustrated portrait rivals Milo/Maya/Vikram/Elena/Kael/ARCHON with custom `bot_avatar_*.xml` gradient VectorDrawables + animated `BotSpeechBubble`), *Engine* (raw NNUE sparring, custom Elo 600–2800, White/Random/Black, openings/FEN, live Eval Bar toggle), and *Pass & Play* (Face-to-Face 180° rotated Black pieces/bar/clock/promo dialog, Auto-Flip, Fixed, 10 clock presets `1+0`–`15+10` + No Clock, `< 20s` red pulse + haptic tick, Pause/Resume, Draw Offer dialog, Resign, Takeback, Rematch, Timeout modal, 1-tap Review This Match).
+  - **Review Tab (`GameReviewScreen.kt` + `PasteImportScreen.kt`):** Embedded `PasteImportPanel` when no review is active + 1-tap `Import` toggle button in header.
+  - **Branded Launch & Gameplay Animations:** Added `androidx.core:core-splashscreen:1.2.0`, `Theme.Archon.Splash`, `ic_splash_logo.xml`, `installSplashScreen()` + 1.1s `ArchonSplashOverlay` (once per cold start via `rememberSaveable`), 150 ms `Animatable` piece glide, dot scale pop, pulsing check radial glow, spring-pop classification badges, and layered Obsidian surfaces with translucent `1.dp` borders.
+- **Milestone 7 Static Verification Audit (on-device Python + `archon-cli`):**
+  - `26/26` XMLs valid (all 6 `bot_avatar_*.xml` + `ic_splash_logo.xml` present); `34/34` Kotlin files (12 packages) balanced, **`0` TODO/FIXME/stubs**, **`0` deprecated icons**; `37/37` `R.*` refs verified; all internal imports resolved; `core-splashscreen:1.2.0` + `installSplashScreen()` order verified.
+  - All `PlaySessionTest.kt` FENs/moves and all `ENGINE_OPENINGS` UCI lines verified 100% legal in `archon-cli`.
+- **Files Created / Updated:**
+  - `android/app/build.gradle.kts`, `AndroidManifest.xml`, `res/values/themes.xml`
+  - `res/drawable/{bot_avatar_milo,bot_avatar_maya,bot_avatar_vikram,bot_avatar_elena,bot_avatar_kael,bot_avatar_archon,ic_splash_logo}.xml`
+  - `MainActivity.kt`, `ui/{PlaySessionLogic.kt,ArchonViewModel.kt}`, `ui/theme/Theme.kt`, `ui/navigation/ArchonScaffold.kt`
+  - `ui/board/{ChessBoardCanvas.kt,BoardHudWidgets.kt}`, `ui/screens/{HomeScreen.kt,PlayBotsScreen.kt,PasteImportScreen.kt,GameReviewScreen.kt,AnalysisScreen.kt,BrainSettingsScreen.kt}`
+  - `android/app/src/test/java/com/archon/chess/PlaySessionTest.kt`
+
 ### Milestone 6: Gradle / NDK Packaging, GitHub Actions APK Builder, README & Final Verification — PASSED (CI APK build ready) (2026-12-27)
 - **Android Gradle & NDK Packaging (`/android`):**
   - `settings.gradle.kts`, `build.gradle.kts` (`AGP 8.7.3`, `Kotlin 2.0.21`, `org.jetbrains.kotlin.plugin.compose`), `gradle.properties` (`-Xmx2048m`, AndroidX, non-transitive R class), `gradle/wrapper/gradle-wrapper.properties` (`gradle-8.11.1-bin.zip`).
@@ -124,4 +144,4 @@
   - `engine/src/engine_api.{hpp,cpp}`, `engine/src/jni_bridge.cpp`, `engine/src/tests.{hpp,cpp}`
 
 ## Status / Next Step
-- **ALL 6 MILESTONES COMPLETE.** Push this folder to GitHub and run **Actions → Build ARCHON Chess APK** to run JUnit tests and download the installable **`ArchonChess-arm64.apk`** artifact.
+- **ALL 7 MILESTONES COMPLETE.** Push to GitHub and run **Actions → Build ARCHON Chess APK** to run all 20 JUnit tests (`14` existing + `6` new `PlaySessionTest`) and install the upgraded **`ArchonChess-arm64.apk`** on Samsung M31 Prime.

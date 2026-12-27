@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="96"
+    android:viewportHeight="96">
+    <!-- Royal violet/gold ring -->
+    <path android:pathData="M48,2 A46,46 0 1,1 47.9,2 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="8" android:startY="8" android:endX="88" android:endY="88">
+                <item android:offset="0" android:color="#FFA78BFA" />
+                <item android:offset="1" android:color="#FFF5C451" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M48,6 A42,42 0 1,1 47.9,6 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="radial" android:centerX="48" android:centerY="34" android:gradientRadius="46">
+                <item android:offset="0" android:color="#FF2D1B4E" />
+                <item android:offset="1" android:color="#FF110A21" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Long flowing hair -->
+    <path android:fillColor="#FF1F122E" android:pathData="M28,44 C26,18 70,18 68,44 L73,72 C64,74 32,74 23,72 Z" />
+    <!-- Royal velvet coat -->
+    <path android:fillColor="#FF4C1D95" android:pathData="M18,86 C21,65 33,58 48,58 C63,58 75,65 78,86 Z" />
+    <path android:fillColor="#FF6D28D9" android:pathData="M34,60 L48,79 L62,60 L58,58 L48,70 L38,58 Z" />
+    <!-- Gold brooch -->
+    <path android:fillColor="#FFF5C451" android:pathData="M48,70 L52,75 L48,80 L44,75 Z" />
+    <path android:fillColor="#FFA78BFA" android:pathData="M48,72.5 L50,75 L48,77.5 L46,75 Z" />
+    <!-- Neck -->
+    <path android:fillColor="#FFDFB3A0" android:pathData="M43,52 L53,52 L53,62 C50,65 46,65 43,62 Z" />
+    <!-- Face -->
+    <path android:fillColor="#FFF3CEBC" android:pathData="M34,40 C34,27 62,27 62,40 C62,52 55,58 48,58 C41,58 34,52 34,40 Z" />
+    <!-- Parted auburn-violet hair waves -->
+    <path android:fillColor="#FF3B1D5A" android:pathData="M32,44 C30,24 62,20 65,42 C60,31 53,29 48,30 C42,30 35,34 32,44 Z" />
+    <!-- Subtle golden tiara/hairpin -->
+    <path android:fillColor="#FFF5C451" android:pathData="M36,29 L41,23 L45,27 L48,20 L51,27 L55,23 L60,29 L56,31 C50,29 46,29 40,31 Z" />
+    <!-- Poised eyes -->
+    <path android:strokeColor="#FF2E1065" android:strokeWidth="1.7" android:strokeLineCap="round" android:pathData="M37.5,39.5 L44.5,38.8 M51.5,38.8 L58.5,39.5" />
+    <path android:fillColor="#FF3B0764" android:pathData="M41.5,42 A2,2 0 1,1 41.4,42 Z M54.5,42 A2,2 0 1,1 54.4,42 Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M42.2,42.5 A0.7,0.7 0 1,1 42.1,42.5 Z M55.2,42.5 A0.7,0.7 0 1,1 55.1,42.5 Z" />
+    <!-- Calm expression -->
+    <path android:strokeColor="#FF9D546B" android:strokeWidth="1.8" android:strokeLineCap="round" android:fillColor="#00000000" android:pathData="M44,51 C47,52.5 49,52.5 52,51" />
+</vector>

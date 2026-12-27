@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="96"
+    android:viewportHeight="96">
+    <!-- Outer accent ring -->
+    <path android:fillColor="#FF2DD4BF" android:pathData="M48,2 A46,46 0 1,1 47.9,2 Z" />
+    <path android:pathData="M48,6 A42,42 0 1,1 47.9,6 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="radial" android:centerX="48" android:centerY="36" android:gradientRadius="46">
+                <item android:offset="0" android:color="#FF1E3A4C" />
+                <item android:offset="1" android:color="#FF0E1B26" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Subtle warm halo -->
+    <path android:fillColor="#33FBBF24" android:pathData="M48,20 A24,24 0 1,1 47.9,20 Z" />
+    <!-- Hoodie / shoulders -->
+    <path android:fillColor="#FF0F766E" android:pathData="M18,86 C20,66 32,58 48,58 C64,58 76,66 78,86 Z" />
+    <path android:fillColor="#FF14B8A6" android:pathData="M34,60 C38,70 58,70 62,60 L58,58 L38,58 Z" />
+    <!-- Hoodie drawstrings -->
+    <path android:strokeColor="#FFFDE68A" android:strokeWidth="2" android:strokeLineCap="round" android:pathData="M42,67 L41,78 M54,67 L55,78" />
+    <!-- Neck -->
+    <path android:fillColor="#FFE2A47E" android:pathData="M42,52 L54,52 L54,63 C50,66 46,66 42,63 Z" />
+    <!-- Headphones back band -->
+    <path android:strokeColor="#FFF59E0B" android:strokeWidth="4.5" android:fillColor="#00000000" android:pathData="M28,42 C28,22 68,22 68,42" />
+    <!-- Head -->
+    <path android:fillColor="#FFF1BE99" android:pathData="M33,40 C33,27 63,27 63,40 C63,52 56,59 48,59 C40,59 33,52 33,40 Z" />
+    <!-- Hair tuft -->
+    <path android:fillColor="#FF5C3D2E" android:pathData="M32,38 C32,22 61,20 64,34 C65,37 64,41 62,40 C58,31 44,29 35,38 Z" />
+    <path android:fillColor="#FF784E3A" android:pathData="M39,26 C44,20 53,21 56,28 C51,25 44,25 39,26 Z" />
+    <!-- Headphone earcups -->
+    <path android:fillColor="#FFFBBF24" android:pathData="M25,38 C25,34 31,34 31,38 L31,49 C31,53 25,53 25,49 Z" />
+    <path android:fillColor="#FFFBBF24" android:pathData="M65,38 C65,34 71,34 71,38 L71,49 C71,53 65,53 65,49 Z" />
+    <path android:fillColor="#FF1F2937" android:pathData="M29,39 L33,39 L33,48 L29,48 Z M63,39 L67,39 L67,48 L63,48 Z" />
+    <!-- Friendly round glasses -->
+    <path android:strokeColor="#FF1E293B" android:strokeWidth="2.2" android:fillColor="#22FFFFFF" android:pathData="M35,43 A6,6 0 1,1 47,43 A6,6 0 1,1 35,43 Z" />
+    <path android:strokeColor="#FF1E293B" android:strokeWidth="2.2" android:fillColor="#22FFFFFF" android:pathData="M49,43 A6,6 0 1,1 61,43 A6,6 0 1,1 49,43 Z" />
+    <path android:strokeColor="#FF1E293B" android:strokeWidth="2" android:pathData="M47,43 L49,43" />
+    <!-- Eyes & warm smile -->
+    <path android:fillColor="#FF1E293B" android:pathData="M41,41 A2,2 0 1,1 40.9,41 Z M55,41 A2,2 0 1,1 54.9,41 Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M41.7,41.6 A0.7,0.7 0 1,1 41.6,41.6 Z M55.7,41.6 A0.7,0.7 0 1,1 55.6,41.6 Z" />
+    <path android:strokeColor="#FF9A4F34" android:strokeWidth="2" android:strokeLineCap="round" android:fillColor="#00000000" android:pathData="M43,51 C46,54.5 50,54.5 53,51" />
+    <!-- Tiny pawn badge -->
+    <path android:fillColor="#FFFDE68A" android:pathData="M67,72 A3.5,3.5 0 1,1 66.9,72 Z M63,83 C63,78 71,78 71,83 Z" />
+</vector>

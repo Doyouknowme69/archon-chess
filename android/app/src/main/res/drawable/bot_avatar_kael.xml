@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="96"
+    android:viewportHeight="96">
+    <!-- Crimson/Obsidian grandmaster ring -->
+    <path android:pathData="M48,2 A46,46 0 1,1 47.9,2 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="8" android:startY="12" android:endX="88" android:endY="86">
+                <item android:offset="0" android:color="#FFEF4444" />
+                <item android:offset="1" android:color="#FFF97316" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M48,6 A42,42 0 1,1 47.9,6 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="radial" android:centerX="48" android:centerY="36" android:gradientRadius="46">
+                <item android:offset="0" android:color="#FF3B1219" />
+                <item android:offset="1" android:color="#FF0E090C" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Dramatic high-collar cloak -->
+    <path android:fillColor="#FF18181B" android:pathData="M15,86 L24,52 L39,62 L48,58 L57,62 L72,52 L81,86 Z" />
+    <path android:strokeColor="#FFEF4444" android:strokeWidth="2.2" android:fillColor="#00000000" android:pathData="M24,52 L39,63 L48,60 L57,63 L72,52" />
+    <path android:fillColor="#FF991B1B" android:pathData="M39,62 L48,84 L57,62 L48,67 Z" />
+    <!-- Neck -->
+    <path android:fillColor="#FFB78F79" android:pathData="M42,51 L54,51 L54,61 C50,64 46,64 42,61 Z" />
+    <!-- Sculpted face -->
+    <path android:fillColor="#FFD7B19D" android:pathData="M34,37 C34,25 62,25 62,37 L59,51 C56,57 40,57 37,51 Z" />
+    <!-- Swept silver-ash hair -->
+    <path android:fillColor="#FF475569" android:pathData="M31,38 C30,19 64,17 65,37 C61,28 52,25 44,27 C38,28 34,32 31,38 Z" />
+    <path android:fillColor="#FF94A3B8" android:pathData="M37,24 C45,19 54,20 59,26 C53,23 44,23 37,24 Z" />
+    <!-- Shadowed brow & intense visor/eyes -->
+    <path android:fillColor="#FF18181B" android:pathData="M35,38 L61,38 L59,44.5 L50,43.5 L48,41 L46,43.5 L37,44.5 Z" />
+    <path android:fillColor="#FFF87171" android:pathData="M38.5,40.5 L45,41 L44,43 L38.5,42.5 Z M57.5,40.5 L51,41 L52,43 L57.5,42.5 Z" />
+    <!-- Subtle shadow beard line -->
+    <path android:fillColor="#3318181B" android:pathData="M37,48 C40,56 56,56 59,48 C56,53 40,53 37,48 Z" />
+    <path android:strokeColor="#FF523A2E" android:strokeWidth="1.8" android:strokeLineCap="round" android:pathData="M44,50.5 L52,50.5" />
+    <!-- Red king crest on chest -->
+    <path android:fillColor="#FFFBBF24" android:pathData="M46.5,72 L49.5,72 L49.5,74.5 L52,74.5 L52,77 L49.5,77 L49.5,81 L46.5,81 L46.5,77 L44,77 L44,74.5 L46.5,74.5 Z" />
+</vector>

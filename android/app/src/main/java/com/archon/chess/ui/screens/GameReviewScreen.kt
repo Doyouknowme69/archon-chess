@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -27,6 +28,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.Draw
 import androidx.compose.material.icons.rounded.FastForward
 import androidx.compose.material.icons.rounded.FastRewind
@@ -67,6 +70,7 @@ import com.archon.chess.ui.ArchonViewModel
 import com.archon.chess.ui.board.BoardArrow
 import com.archon.chess.ui.board.ChessBoardCanvas
 import com.archon.chess.ui.board.EvalBar
+import com.archon.chess.ui.board.GlassCard
 import com.archon.chess.ui.board.InteractiveEvalGraph
 import com.archon.chess.ui.board.SquareBadge
 import com.archon.chess.ui.theme.ArchonColors
@@ -77,6 +81,7 @@ fun GameReviewScreen(vm: ArchonViewModel) {
     val state by vm.reviewState.collectAsState()
     val progress by vm.reviewProgress.collectAsState()
     val settings by vm.settings.collectAsState()
+    val showImport by vm.showReviewImport.collectAsState()
     val report = state.report
 
     Column(
@@ -88,7 +93,7 @@ fun GameReviewScreen(vm: ArchonViewModel) {
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         if (progress.running) {
-            Card(colors = CardDefaults.cardColors(containerColor = ArchonColors.Surface), shape = RoundedCornerShape(16.dp)) {
+            GlassCard(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("Analyzing Game with MultiPV 3…", style = MaterialTheme.typography.titleMedium)
                     LinearProgressIndicator(progress = { progress.fraction }, modifier = Modifier.fillMaxWidth())
@@ -101,21 +106,24 @@ fun GameReviewScreen(vm: ArchonViewModel) {
             return@Column
         }
 
-        if (report == null) {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = ArchonColors.Surface),
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.fillMaxWidth().padding(top = 24.dp)
-            ) {
-                Column(modifier = Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("No Active Game Review", style = MaterialTheme.typography.titleMedium)
-                    Text("Paste a PGN on the Paste tab or finish a bot game to launch Chess.com-grade Game Review.", style = MaterialTheme.typography.bodySmall)
+        if (report == null || showImport) {
+            if (report != null) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Back to Active Review", style = MaterialTheme.typography.titleSmall, color = ArchonColors.AccentEmerald)
+                    IconButton(onClick = { vm.toggleReviewImport(false) }) {
+                        Icon(Icons.Rounded.Close, "Close Import", tint = ArchonColors.TextPrimary)
+                    }
                 }
             }
+            PasteImportPanel(vm = vm, modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp))
             return@Column
         }
 
-        // Opening header
+        // Opening header + 1-tap Import / Paste toggle button
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -126,12 +134,23 @@ fun GameReviewScreen(vm: ArchonViewModel) {
                 val ecoLabel = report.opening?.let { "${it.eco} • ${it.name}" } ?: "Opening"
                 Text(ecoLabel, style = MaterialTheme.typography.bodySmall, color = ArchonColors.Accent, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            Text(
-                text = "W ${"%.1f".format(report.whiteAccuracy)}% | B ${"%.1f".format(report.blackAccuracy)}%",
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                color = ArchonColors.TextPrimary
-            )
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = "W ${"%.0f".format(report.whiteAccuracy)}% | B ${"%.0f".format(report.blackAccuracy)}%",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = ArchonColors.TextPrimary
+                )
+                OutlinedButton(
+                    onClick = { vm.toggleReviewImport(true) },
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                    modifier = Modifier.height(34.dp)
+                ) {
+                    Icon(Icons.Rounded.ContentPaste, null, modifier = Modifier.size(14.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Import", fontSize = 11.sp)
+                }
+            }
         }
 
         // Board + Animated Eval Bar
@@ -278,7 +297,7 @@ private fun CoachCard(
     Card(
         colors = CardDefaults.cardColors(containerColor = ArchonColors.Surface),
         shape = RoundedCornerShape(16.dp),
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier.fillMaxWidth().border(1.dp, ArchonColors.SurfaceBorder, RoundedCornerShape(16.dp))
     ) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (activeMove == null) {
@@ -334,7 +353,7 @@ private fun ReportCard(report: GameReviewReport) {
     Card(
         colors = CardDefaults.cardColors(containerColor = ArchonColors.Surface),
         shape = RoundedCornerShape(16.dp),
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier.fillMaxWidth().border(1.dp, ArchonColors.SurfaceBorder, RoundedCornerShape(16.dp))
     ) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Game Report Card", style = MaterialTheme.typography.titleMedium)

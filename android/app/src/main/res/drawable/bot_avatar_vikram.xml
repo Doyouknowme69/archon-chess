@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="96"
+    android:viewportHeight="96">
+    <!-- Electric cyan/indigo ring -->
+    <path android:fillColor="#FF38BDF8" android:pathData="M48,2 A46,46 0 1,1 47.9,2 Z" />
+    <path android:pathData="M48,6 A42,42 0 1,1 47.9,6 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="radial" android:centerX="50" android:centerY="34" android:gradientRadius="46">
+                <item android:offset="0" android:color="#FF1E2B52" />
+                <item android:offset="1" android:color="#FF0B1124" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Diagonal tactical energy streak -->
+    <path android:fillColor="#2238BDF8" android:pathData="M14,68 L62,14 L74,14 L26,74 Z" />
+    <!-- Sharp popped collar jacket -->
+    <path android:fillColor="#FF1E293B" android:pathData="M18,86 C20,65 32,58 48,58 C64,58 76,65 78,86 Z" />
+    <path android:fillColor="#FF312E81" android:pathData="M31,56 L40,72 L48,64 L56,72 L65,56 L58,54 L48,63 L38,54 Z" />
+    <path android:strokeColor="#FF38BDF8" android:strokeWidth="1.8" android:pathData="M48,64 L48,84" />
+    <!-- Neck -->
+    <path android:fillColor="#FFA86B46" android:pathData="M42,51 L54,51 L54,62 C50,65 46,65 42,62 Z" />
+    <!-- Face -->
+    <path android:fillColor="#FFC6865E" android:pathData="M34,39 C34,26 62,26 62,39 C62,51 56,58 48,58 C40,58 34,51 34,39 Z" />
+    <!-- Spiky styled dark hair -->
+    <path android:fillColor="#FF111827" android:pathData="M32,37 C30,22 44,17 50,23 C54,18 64,23 64,37 C61,32 52,28 45,30 C40,31 35,34 32,37 Z" />
+    <!-- Angular glasses with cyan glint -->
+    <path android:fillColor="#CC0F172A" android:strokeColor="#FF38BDF8" android:strokeWidth="1.8" android:pathData="M35,39 L46.5,39 L45.5,45.5 L36,45.5 Z" />
+    <path android:fillColor="#CC0F172A" android:strokeColor="#FF38BDF8" android:strokeWidth="1.8" android:pathData="M49.5,39 L61,39 L60,45.5 L50.5,45.5 Z" />
+    <path android:strokeColor="#FF38BDF8" android:strokeWidth="1.8" android:pathData="M46.5,41.5 L49.5,41.5" />
+    <!-- Diagonal lens shine -->
+    <path android:fillColor="#99E0F2FE" android:pathData="M37,40 L40,40 L38,44.5 L36.5,44.5 Z M51.5,40 L54.5,40 L52.5,44.5 L51,44.5 Z" />
+    <!-- Confident smirk -->
+    <path android:strokeColor="#FF6B3A23" android:strokeWidth="2" android:strokeLineCap="round" android:fillColor="#00000000" android:pathData="M43,51 C47,53 51,51.8 53,50" />
+    <!-- Cyan lightning emblem -->
+    <path android:fillColor="#FF38BDF8" android:pathData="M69,67 L63,76 L67,76 L65,83 L72,73.5 L68,73.5 Z" />
+</vector>

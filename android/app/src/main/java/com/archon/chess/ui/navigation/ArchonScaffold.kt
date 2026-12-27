@@ -1,13 +1,23 @@
 package com.archon.chess.ui.navigation
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Assessment
-import androidx.compose.material.icons.rounded.ContentPaste
+import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SmartToy
 import androidx.compose.material.icons.rounded.Tune
@@ -25,13 +35,14 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.archon.chess.ui.AppTab
 import com.archon.chess.ui.ArchonViewModel
 import com.archon.chess.ui.screens.AnalysisScreen
 import com.archon.chess.ui.screens.BrainSettingsScreen
 import com.archon.chess.ui.screens.GameReviewScreen
-import com.archon.chess.ui.screens.PasteImportScreen
+import com.archon.chess.ui.screens.HomeScreen
 import com.archon.chess.ui.screens.PlayBotsScreen
 import com.archon.chess.ui.theme.ArchonColors
 
@@ -53,39 +64,51 @@ fun ArchonScaffold(vm: ArchonViewModel) {
         contentWindowInsets = WindowInsets.safeDrawing,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         bottomBar = {
-            NavigationBar(containerColor = ArchonColors.Surface) {
-                AppTab.entries.forEach { tab ->
-                    val icon = when (tab) {
-                        AppTab.PASTE -> Icons.Rounded.ContentPaste
-                        AppTab.REVIEW -> Icons.Rounded.Assessment
-                        AppTab.PLAY -> Icons.Rounded.SmartToy
-                        AppTab.ANALYZE -> Icons.Rounded.Search
-                        AppTab.BRAIN -> Icons.Rounded.Tune
-                    }
-                    NavigationBarItem(
-                        selected = selectedTab == tab,
-                        onClick = { vm.selectTab(tab) },
-                        icon = { Icon(icon, contentDescription = tab.label) },
-                        label = { Text(tab.label, fontSize = 11.sp, maxLines = 1) },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = ArchonColors.Accent,
-                            selectedTextColor = ArchonColors.Accent,
-                            indicatorColor = ArchonColors.Accent.copy(alpha = 0.14f),
-                            unselectedIconColor = ArchonColors.TextMuted,
-                            unselectedTextColor = ArchonColors.TextMuted
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(ArchonColors.SurfaceBorder))
+                NavigationBar(containerColor = ArchonColors.Surface, tonalElevation = 0.dp) {
+                    AppTab.entries.forEach { tab ->
+                        val icon = when (tab) {
+                            AppTab.HOME -> Icons.Rounded.Home
+                            AppTab.PLAY -> Icons.Rounded.SmartToy
+                            AppTab.REVIEW -> Icons.Rounded.Assessment
+                            AppTab.ANALYZE -> Icons.Rounded.Search
+                            AppTab.BRAIN -> Icons.Rounded.Tune
+                        }
+                        NavigationBarItem(
+                            selected = selectedTab == tab,
+                            onClick = { vm.selectTab(tab) },
+                            icon = { Icon(icon, contentDescription = tab.label) },
+                            label = { Text(tab.label, fontSize = 11.sp, maxLines = 1) },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = ArchonColors.AccentEmerald,
+                                selectedTextColor = ArchonColors.AccentEmerald,
+                                indicatorColor = ArchonColors.AccentEmerald.copy(alpha = 0.14f),
+                                unselectedIconColor = ArchonColors.TextMuted,
+                                unselectedTextColor = ArchonColors.TextMuted
+                            )
                         )
-                    )
+                    }
                 }
             }
         }
     ) { innerPadding ->
         Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
-            when (selectedTab) {
-                AppTab.PASTE -> PasteImportScreen(vm)
-                AppTab.REVIEW -> GameReviewScreen(vm)
-                AppTab.PLAY -> PlayBotsScreen(vm)
-                AppTab.ANALYZE -> AnalysisScreen(vm)
-                AppTab.BRAIN -> BrainSettingsScreen(vm)
+            AnimatedContent(
+                targetState = selectedTab,
+                transitionSpec = {
+                    (fadeIn(tween(180)) + slideInVertically(tween(180)) { it / 48 })
+                        .togetherWith(fadeOut(tween(120)))
+                },
+                label = "tabTransition"
+            ) { tab ->
+                when (tab) {
+                    AppTab.HOME -> HomeScreen(vm)
+                    AppTab.PLAY -> PlayBotsScreen(vm)
+                    AppTab.REVIEW -> GameReviewScreen(vm)
+                    AppTab.ANALYZE -> AnalysisScreen(vm)
+                    AppTab.BRAIN -> BrainSettingsScreen(vm)
+                }
             }
         }
     }

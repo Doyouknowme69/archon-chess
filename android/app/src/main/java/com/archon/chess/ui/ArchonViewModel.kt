@@ -3,13 +3,13 @@ package com.archon.chess.ui
 import android.app.Application
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.core.content.FileProvider
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.archon.chess.analysis.DrillItem
 import com.archon.chess.analysis.EcoOpeningTrie
 import com.archon.chess.analysis.ExplorerMove
-import com.archon.chess.analysis.ExpectedPoints
 import com.archon.chess.analysis.GameReviewEngine
 import com.archon.chess.analysis.GameReviewReport
 import com.archon.chess.analysis.MoveClass
@@ -28,15 +28,18 @@ import com.archon.chess.engine.EngineConfig
 import com.archon.chess.engine.EngineLine
 import com.archon.chess.engine.EvalScore
 import com.archon.chess.engine.STARTPOS_FEN
-import com.archon.chess.engine.Squares
 import com.archon.chess.net.GamePlatform
 import com.archon.chess.net.ImportResult
 import com.archon.chess.net.OnlineGameImporter
+import com.archon.chess.pgn.InputKind
 import com.archon.chess.pgn.ParseOutcome
 import com.archon.chess.pgn.ParsedGame
 import com.archon.chess.pgn.PgnFenParser
 import com.archon.chess.ui.board.BoardArrow
 import com.archon.chess.ui.theme.BoardTheme
+import java.io.File
+import kotlin.random.Random
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -46,61 +49,14 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
-import androidx.compose.ui.graphics.Color as ComposeColor
 
 enum class AppTab(val label: String) {
-    PASTE("Paste"),
-    REVIEW("Review"),
+    HOME("Home"),
     PLAY("Play"),
+    REVIEW("Review"),
     ANALYZE("Analyze"),
     BRAIN("Brain")
 }
-
-data class BotPreset(
-    val id: String,
-    val name: String,
-    val subtitle: String,
-    val elo: Int,
-    val limitStrength: Boolean = true
-)
-
-val BOT_PRESETS = listOf(
-    BotPreset("beginner", "Beginner", "Friendly learner", 600),
-    BotPreset("club", "Club", "Solid club player", 1200),
-    BotPreset("tactician", "Tactician", "Sharp tactical eye", 1600),
-    BotPreset("master", "Master", "Candidate / FM+", 2100),
-    BotPreset("gm", "Grandmaster", "Positional crusher", 2500),
-    BotPreset("archon", "Archon Unchained", "Full NEON strength", 2800, limitStrength = false)
-)
-
-enum class TimeControlPreset(val label: String, val initialSeconds: Int, val incSeconds: Int) {
-    BULLET("1+0", 60, 0),
-    BLITZ("3+2", 180, 2),
-    RAPID("10+0", 600, 0),
-    UNLIMITED("No Clock", 0, 0)
-}
-
-data class PlayState(
-    val position: ChessPosition = ChessPosition.startpos(),
-    val movesUci: List<String> = emptyList(),
-    val movesSan: List<String> = emptyList(),
-    val playerColor: Color = Color.WHITE,
-    val activeBot: BotPreset = BOT_PRESETS[1],
-    val customElo: Int = 1200,
-    val useCustomElo: Boolean = false,
-    val timeControl: TimeControlPreset = TimeControlPreset.RAPID,
-    val whiteTimeSec: Int = 600,
-    val blackTimeSec: Int = 600,
-    val gameActive: Boolean = false,
-    val engineThinking: Boolean = false,
-    val statusText: String = "Choose a bot and tap New Game",
-    val gameResult: String? = null,
-    val hintMoveUci: String? = null,
-    val coachMessage: String? = null,
-    val lastSavedMemoryCount: Int? = null,
-    val flipped: Boolean = false
-)
 
 data class AnalysisState(
     val startFen: String = STARTPOS_FEN,
@@ -146,7 +102,7 @@ class ArchonViewModel(application: Application) : AndroidViewModel(application) 
     private val expFile = File(application.filesDir, "archon.exp")
     private val customNnueFile = File(application.filesDir, "custom.nnue")
 
-    private val _selectedTab = MutableStateFlow(AppTab.PASTE)
+    private val _selectedTab = MutableStateFlow(AppTab.HOME)
     val selectedTab: StateFlow<AppTab> = _selectedTab.asStateFlow()
 
     private val _settings = MutableStateFlow(settingsStore.load())
@@ -155,11 +111,17 @@ class ArchonViewModel(application: Application) : AndroidViewModel(application) 
     private val _statusBanner = MutableStateFlow<String?>(null)
     val statusBanner: StateFlow<String?> = _statusBanner.asStateFlow()
 
-    // Tab 1: Paste / Import
+    private val _engineReady = MutableStateFlow(false)
+    val engineReady: StateFlow<Boolean> = _engineReady.asStateFlow()
+
+    // PGN / FEN Import (embedded in Review tab)
+    private val _showReviewImport = MutableStateFlow(false)
+    val showReviewImport: StateFlow<Boolean> = _showReviewImport.asStateFlow()
+
     private val _pasteInput = MutableStateFlow("")
     val pasteInput: StateFlow<String> = _pasteInput.asStateFlow()
 
-    private val _parseOutcome = MutableStateFlow(ParseOutcome(com.archon.chess.pgn.InputKind.EMPTY))
+    private val _parseOutcome = MutableStateFlow(ParseOutcome(InputKind.EMPTY))
     val parseOutcome: StateFlow<ParseOutcome> = _parseOutcome.asStateFlow()
 
     private val _importedGames = MutableStateFlow<List<ParsedGame>>(emptyList())
@@ -171,22 +133,25 @@ class ArchonViewModel(application: Application) : AndroidViewModel(application) 
     private val _savedGames = MutableStateFlow<List<SavedGameRecord>>(emptyList())
     val savedGames: StateFlow<List<SavedGameRecord>> = _savedGames.asStateFlow()
 
-    // Tab 2: Review
+    // Review
     private val _reviewProgress = MutableStateFlow(ReviewProgress())
     val reviewProgress: StateFlow<ReviewProgress> = _reviewProgress.asStateFlow()
 
     private val _reviewState = MutableStateFlow(ReviewUiState())
     val reviewState: StateFlow<ReviewUiState> = _reviewState.asStateFlow()
 
-    // Tab 3: Play Bots
+    // Play (Bots / Engine / Pass & Play)
     private val _playState = MutableStateFlow(PlayState())
     val playState: StateFlow<PlayState> = _playState.asStateFlow()
 
-    // Tab 4: Analysis Board
+    private val _lowTimeHapticTick = MutableStateFlow(0)
+    val lowTimeHapticTick: StateFlow<Int> = _lowTimeHapticTick.asStateFlow()
+
+    // Analysis Board
     private val _analysisState = MutableStateFlow(AnalysisState())
     val analysisState: StateFlow<AnalysisState> = _analysisState.asStateFlow()
 
-    // Tab 5: Brain & Settings
+    // Brain & Settings
     val nnueInfo: StateFlow<String> = engine.nnueInfo
     val expCount: StateFlow<Long> = engine.expCount
     private val _benchmarkNps = MutableStateFlow<Long?>(null)
@@ -199,6 +164,7 @@ class ArchonViewModel(application: Application) : AndroidViewModel(application) 
     private var botJob: Job? = null
     private var clockJob: Job? = null
     private var previewJob: Job? = null
+    private var lastLowTimeWarnSec = -1
 
     init {
         sound.enabled = _settings.value.soundEnabled
@@ -211,7 +177,6 @@ class ArchonViewModel(application: Application) : AndroidViewModel(application) 
             val app = getApplication<Application>()
             val s = _settings.value
 
-            // 1. Apply safe 6GB RAM engine defaults first.
             engine.applyConfig(
                 EngineConfig(
                     threads = s.threads,
@@ -223,7 +188,6 @@ class ArchonViewModel(application: Application) : AndroidViewModel(application) 
                 )
             )
 
-            // 2. Load custom .nnue if previously imported, else load bundled archon-default.nnue from AssetManager bytes.
             var nnueLoaded = false
             if (s.customNnuePath.isNotBlank() && File(s.customNnuePath).exists()) {
                 nnueLoaded = engine.loadNnueFile(s.customNnuePath)
@@ -237,14 +201,12 @@ class ArchonViewModel(application: Application) : AndroidViewModel(application) 
                 }
             }
 
-            // 3. Initialize persistent archon.exp experience memory in filesDir.
             if (expFile.exists()) {
                 engine.loadExpFile(expFile.absolutePath)
             } else {
                 engine.saveExpFile(expFile.absolutePath)
             }
 
-            // 4. Optional Syzygy tablebases.
             if (s.syzygyPath.isNotBlank()) {
                 val active = engine.setSyzygyPath(s.syzygyPath)
                 _analysisState.update {
@@ -252,7 +214,6 @@ class ArchonViewModel(application: Application) : AndroidViewModel(application) 
                 }
             }
 
-            // 5. Load bundled offline CC0 ECO opening book (3,865 named lines).
             try {
                 val ecoJson = app.assets.open("eco_openings.json").bufferedReader(Charsets.UTF_8).use { it.readText() }
                 ecoTrie = EcoOpeningTrie.fromCompactJson(ecoJson)
@@ -263,6 +224,7 @@ class ArchonViewModel(application: Application) : AndroidViewModel(application) 
             }
 
             engine.refreshStatus()
+            _engineReady.value = engine.isAvailable
         }
     }
 
@@ -271,6 +233,28 @@ class ArchonViewModel(application: Application) : AndroidViewModel(application) 
             stopAnalysis()
         }
         _selectedTab.value = tab
+    }
+
+    fun openPlayMode(mode: PlayMode) {
+        setPlayMode(mode)
+        selectTab(AppTab.PLAY)
+    }
+
+    fun openReviewImport() {
+        _showReviewImport.value = true
+        selectTab(AppTab.REVIEW)
+    }
+
+    fun toggleReviewImport(show: Boolean? = null) {
+        _showReviewImport.value = show ?: !_showReviewImport.value
+    }
+
+    fun quickPlay() {
+        setPlayMode(PlayMode.BOTS)
+        selectTab(AppTab.PLAY)
+        if (!_playState.value.gameActive) {
+            startNewPlayGame()
+        }
     }
 
     fun clearBanner() {
@@ -282,7 +266,7 @@ class ArchonViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     // -------------------------------------------------------------------------
-    // Tab 1: Paste / Import
+    // Paste / Import (inside Review tab)
     // -------------------------------------------------------------------------
     fun onPasteInputChanged(text: String) {
         _pasteInput.value = text
@@ -376,11 +360,12 @@ class ArchonViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     // -------------------------------------------------------------------------
-    // Tab 2: Game Review
+    // Game Review
     // -------------------------------------------------------------------------
     fun startGameReview(game: ParsedGame, source: String = "Paste", existingId: Long? = null, isArchonLoss: Boolean = false) {
         reviewJob?.cancel()
         stopAnalysis()
+        _showReviewImport.value = false
         _selectedTab.value = AppTab.REVIEW
         _reviewState.value = ReviewUiState()
 
@@ -436,6 +421,8 @@ class ArchonViewModel(application: Application) : AndroidViewModel(application) 
                     currentPly = if (report.reviewedMoves.isNotEmpty()) 1 else 0,
                     savedGameId = savedId
                 )
+            } catch (e: CancellationException) {
+                throw e
             } catch (_: Exception) {
                 _reviewProgress.value = ReviewProgress(running = false)
             } finally {
@@ -494,10 +481,7 @@ class ArchonViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun toggleReviewUserArrow(from: Int, to: Int) {
-        _reviewState.update { st ->
-            val updated = toggleArrowInList(st.userArrows, from, to)
-            st.copy(userArrows = updated)
-        }
+        _reviewState.update { st -> st.copy(userArrows = toggleArrowInList(st.userArrows, from, to)) }
     }
 
     fun showBestLinePreview() {
@@ -576,34 +560,88 @@ class ArchonViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     // -------------------------------------------------------------------------
-    // Tab 3: Play Bots
+    // Play (Bots / Engine / Pass & Play)
     // -------------------------------------------------------------------------
-    fun selectBotPreset(preset: BotPreset) {
+    fun setPlayMode(mode: PlayMode) {
+        val cur = _playState.value
+        if (cur.mode == mode) return
+        botJob?.cancel()
+        clockJob?.cancel()
+        engine.stop()
         _playState.update {
-            it.copy(activeBot = preset, useCustomElo = false, customElo = preset.elo)
+            it.copy(
+                mode = mode,
+                gameActive = false,
+                engineThinking = false,
+                paused = false,
+                gameResult = null,
+                resultReason = null,
+                showResultModal = false,
+                hintMoveUci = null,
+                coachMessage = null,
+                botSpeech = null,
+                flipped = if (mode == PlayMode.PASS_AND_PLAY) false else it.flipped,
+                statusText = when (mode) {
+                    PlayMode.BOTS -> "Choose your bot rival and tap Start"
+                    PlayMode.ENGINE -> "Configure ARCHON NNUE sparring"
+                    PlayMode.PASS_AND_PLAY -> "Set names, clock & orientation"
+                }
+            )
         }
     }
 
+    fun selectBotPreset(preset: BotPreset) {
+        _playState.update { it.copy(activeBot = preset) }
+    }
+
     fun setCustomBotElo(elo: Int) {
-        val clamped = elo.coerceIn(400, 2800)
-        _playState.update { it.copy(customElo = clamped, useCustomElo = true) }
+        val clamped = elo.coerceIn(600, 2800)
+        _playState.update { it.copy(customElo = clamped) }
         updateSettings { it.copy(botElo = clamped) }
+    }
+
+    fun setSidePreference(pref: SidePreference) {
+        _playState.update { it.copy(sidePreference = pref) }
+    }
+
+    fun setSelectedOpening(openingId: String) {
+        _playState.update { it.copy(selectedOpeningId = openingId) }
+    }
+
+    fun setCustomFenInput(fen: String) {
+        _playState.update { it.copy(customFenInput = fen) }
+    }
+
+    fun setShowLiveEvalBar(enabled: Boolean) {
+        _playState.update { it.copy(showLiveEvalBar = enabled) }
     }
 
     fun selectTimeControl(tc: TimeControlPreset) {
         _playState.update {
             it.copy(
                 timeControl = tc,
-                whiteTimeSec = tc.initialSeconds,
-                blackTimeSec = tc.initialSeconds
+                whiteTimeMs = tc.initialMs,
+                blackTimeMs = tc.initialMs
             )
         }
     }
 
-    fun togglePlayerColor() {
+    fun setOrientationMode(mode: OrientationMode) {
+        _playState.update { st ->
+            val flipped = when (mode) {
+                OrientationMode.FACE_TO_FACE, OrientationMode.FIXED -> false
+                OrientationMode.AUTO_FLIP -> st.gameActive && st.position.sideToMove == Color.BLACK
+            }
+            st.copy(orientationMode = mode, flipped = flipped)
+        }
+    }
+
+    fun setPlayerNames(white: String, black: String) {
         _playState.update {
-            val next = it.playerColor.opposite()
-            it.copy(playerColor = next, flipped = (next == Color.BLACK))
+            it.copy(
+                whitePlayerName = white.ifBlank { "White" }.take(18),
+                blackPlayerName = black.ifBlank { "Black" }.take(18)
+            )
         }
     }
 
@@ -611,99 +649,171 @@ class ArchonViewModel(application: Application) : AndroidViewModel(application) 
         _playState.update { it.copy(flipped = !it.flipped) }
     }
 
-    fun startNewBotGame() {
+    fun togglePausePlay() {
+        _playState.update {
+            if (!it.gameActive) it else it.copy(paused = !it.paused)
+        }
+    }
+
+    fun dismissResultModal() {
+        _playState.update { it.copy(showResultModal = false) }
+    }
+
+    fun startNewPlayGame() {
         botJob?.cancel()
         clockJob?.cancel()
         engine.stop()
         engine.newGame()
+        lastLowTimeWarnSec = -1
 
         val st = _playState.value
         val tc = st.timeControl
+        val resolvedColor = when (st.mode) {
+            PlayMode.PASS_AND_PLAY -> Color.WHITE
+            PlayMode.BOTS, PlayMode.ENGINE -> when (st.sidePreference) {
+                SidePreference.WHITE -> Color.WHITE
+                SidePreference.BLACK -> Color.BLACK
+                SidePreference.RANDOM -> if (Random.nextBoolean()) Color.WHITE else Color.BLACK
+            }
+        }
+
+        // Resolve optional starting FEN / ECO opening for Engine mode.
+        var startFen = STARTPOS_FEN
+        var initUci = emptyList<String>()
+        var initSan = emptyList<String>()
+        var startPos = ChessPosition.startpos()
+
+        if (st.mode == PlayMode.ENGINE) {
+            val trimmedFen = st.customFenInput.trim()
+            if (trimmedFen.isNotEmpty()) {
+                val parsed = ChessPosition.fromFen(trimmedFen)
+                if (parsed == null) {
+                    postBanner("Invalid starting FEN — using standard position.")
+                } else {
+                    startFen = trimmedFen
+                    startPos = parsed
+                }
+            } else {
+                val opening = ENGINE_OPENINGS.firstOrNull { it.id == st.selectedOpeningId }
+                if (opening != null && opening.movesUci.isNotEmpty()) {
+                    var tmp = ChessPosition.startpos()
+                    val uList = mutableListOf<String>()
+                    val sList = mutableListOf<String>()
+                    for (u in opening.movesUci) {
+                        val m = tmp.parseUci(u) ?: break
+                        sList.add(tmp.toSan(m))
+                        uList.add(m.toUci())
+                        tmp = tmp.makeMoveCopy(m)
+                    }
+                    startPos = tmp
+                    initUci = uList
+                    initSan = sList
+                }
+            }
+        }
+
+        val flipped = when {
+            st.mode == PlayMode.PASS_AND_PLAY && st.orientationMode == OrientationMode.AUTO_FLIP ->
+                startPos.sideToMove == Color.BLACK
+            st.mode == PlayMode.PASS_AND_PLAY -> false
+            else -> resolvedColor == Color.BLACK
+        }
+
+        val engineToMove = (st.mode != PlayMode.PASS_AND_PLAY) && (startPos.sideToMove != resolvedColor)
+
         _playState.value = st.copy(
-            position = ChessPosition.startpos(),
-            movesUci = emptyList(),
-            movesSan = emptyList(),
-            whiteTimeSec = tc.initialSeconds,
-            blackTimeSec = tc.initialSeconds,
+            startFen = startFen,
+            initialMovesUci = initUci,
+            position = startPos,
+            movesUci = initUci,
+            movesSan = initSan,
+            playerColor = resolvedColor,
+            whiteTimeMs = tc.initialMs,
+            blackTimeMs = tc.initialMs,
+            paused = false,
             gameActive = true,
             engineThinking = false,
             gameResult = null,
+            resultReason = null,
+            showResultModal = false,
+            showDrawOfferDialog = false,
+            drawOfferedBy = null,
             hintMoveUci = null,
             coachMessage = null,
+            liveEvalWhite = EvalScore(0),
+            botSpeech = if (st.mode == PlayMode.BOTS) st.activeBot.openingLine else null,
+            botSpeechId = st.botSpeechId + 1,
             lastSavedMemoryCount = null,
-            statusText = if (st.playerColor == Color.WHITE) "Your move" else "${st.activeBot.name} is thinking..."
+            flipped = flipped,
+            statusText = when {
+                st.mode == PlayMode.PASS_AND_PLAY -> "${if (startPos.sideToMove == Color.WHITE) st.whitePlayerName else st.blackPlayerName} to move"
+                engineToMove -> "${if (st.mode == PlayMode.BOTS) st.activeBot.name else "ARCHON"} is thinking..."
+                else -> "Your move"
+            }
         )
+
         startClockLoop()
-        if (st.playerColor == Color.BLACK) {
+        if (engineToMove) {
             triggerBotMove()
         }
     }
 
     private fun startClockLoop() {
         clockJob?.cancel()
-        val tc = _playState.value.timeControl
-        if (tc == TimeControlPreset.UNLIMITED) return
+        if (_playState.value.timeControl == TimeControlPreset.UNLIMITED) return
         clockJob = viewModelScope.launch {
+            var lastWallMs = System.currentTimeMillis()
             while (_playState.value.gameActive) {
-                delay(1000)
                 val cur = _playState.value
-                if (!cur.gameActive) break
-                if (cur.position.sideToMove == Color.WHITE) {
-                    val left = (cur.whiteTimeSec - 1).coerceAtLeast(0)
-                    if (left == 0) {
-                        finishBotGame("0-1", "Time out — Black wins")
-                        break
+                val activeMs = if (cur.position.sideToMove == Color.WHITE) cur.whiteTimeMs else cur.blackTimeMs
+                val tickDelay = if (activeMs in 1..20_000L) 100L else 250L
+                delay(tickDelay)
+                val now = System.currentTimeMillis()
+                val delta = (now - lastWallMs).coerceIn(0L, 1000L)
+                lastWallMs = now
+
+                val beforeTick = _playState.value
+                if (!beforeTick.gameActive || beforeTick.paused) continue
+                val afterTick = PlaySessionLogic.tickClock(beforeTick, delta)
+                _playState.value = afterTick
+
+                // Subtle haptic warning once per second when active clock dips below 20s.
+                val remMs = if (afterTick.position.sideToMove == Color.WHITE) afterTick.whiteTimeMs else afterTick.blackTimeMs
+                if (afterTick.gameActive && remMs in 1..20_000L && _settings.value.hapticsEnabled) {
+                    val sec = ((remMs + 999L) / 1000L).toInt()
+                    if (sec != lastLowTimeWarnSec && sec <= 20) {
+                        lastLowTimeWarnSec = sec
+                        _lowTimeHapticTick.value += 1
                     }
-                    _playState.update { it.copy(whiteTimeSec = left) }
-                } else {
-                    val left = (cur.blackTimeSec - 1).coerceAtLeast(0)
-                    if (left == 0) {
-                        finishBotGame("1-0", "Time out — White wins")
-                        break
-                    }
-                    _playState.update { it.copy(blackTimeSec = left) }
                 }
+                if (!afterTick.gameActive) break
             }
         }
     }
 
     fun onPlayerBotMove(move: ChessMove) {
-        val st = _playState.value
-        if (!st.gameActive || st.engineThinking) return
-        if (st.position.sideToMove != st.playerColor) return
+        val before = _playState.value.position
+        val outcome = PlaySessionLogic.applyHumanMove(_playState.value, move)
+        if (!outcome.accepted) return
 
-        val before = st.position
-        val san = before.toSan(move)
-        val after = before.makeMoveCopy(move)
-        sound.playMove(move, after.inCheck())
+        _playState.value = outcome.state
+        outcome.move?.let { sound.playMove(it, outcome.givesCheck) }
 
-        val inc = st.timeControl.incSeconds
-        val newW = if (st.playerColor == Color.WHITE) st.whiteTimeSec + inc else st.whiteTimeSec
-        val newB = if (st.playerColor == Color.BLACK) st.blackTimeSec + inc else st.blackTimeSec
-
-        _playState.update {
-            it.copy(
-                position = after,
-                movesUci = it.movesUci + move.toUci(),
-                movesSan = it.movesSan + san,
-                whiteTimeSec = newW,
-                blackTimeSec = newB,
-                hintMoveUci = null,
-                statusText = "${it.activeBot.name} is thinking..."
-            )
+        if (_settings.value.liveCoachEnabled && outcome.state.mode != PlayMode.PASS_AND_PLAY && outcome.move != null) {
+            updateLiveCoachAfterMove(before, outcome.move)
         }
 
-        if (_settings.value.liveCoachEnabled) {
-            updateLiveCoachAfterMove(before, move)
+        if (!outcome.state.gameActive) {
+            clockJob?.cancel()
+            return
         }
 
-        if (!checkAndFinishIfOver(after)) {
+        if (outcome.shouldTriggerEngine) {
             triggerBotMove()
         }
     }
 
     private fun updateLiveCoachAfterMove(before: ChessPosition, move: ChessMove) {
-        // Lightweight tactical note using pure geometry (never blocks bot move).
         val after = before.makeMoveCopy(move)
         val msg = when {
             after.isCheckmate() -> "Checkmate! Decisive finish."
@@ -717,140 +827,187 @@ class ArchonViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     private fun triggerBotMove() {
-        val cur = _playState.value
-        if (!cur.gameActive) return
+        val snap = _playState.value
+        if (!snap.gameActive || snap.mode == PlayMode.PASS_AND_PLAY) return
         botJob?.cancel()
         botJob = viewModelScope.launch {
             _playState.update { it.copy(engineThinking = true) }
-            val cfg = _settings.value
-            val targetElo = if (cur.useCustomElo) cur.customElo else cur.activeBot.elo
-            val limit = if (cur.useCustomElo) targetElo < 2800 else cur.activeBot.limitStrength
+            try {
+                val cfg = _settings.value
+                val isBots = snap.mode == PlayMode.BOTS
+                val targetElo = if (isBots) snap.activeBot.elo else snap.customElo
+                val limit = if (isBots) snap.activeBot.limitStrength else (targetElo < 2800)
 
-            engine.applyConfig(
-                EngineConfig(
-                    threads = cfg.threads,
-                    hashMb = cfg.hashMb,
-                    multiPv = 1,
-                    showWdl = true,
-                    limitStrength = limit,
-                    uciElo = targetElo,
-                    useExp = cfg.useExp,
-                    useNnue = cfg.useNnue
+                engine.applyConfig(
+                    EngineConfig(
+                        threads = cfg.threads,
+                        hashMb = cfg.hashMb,
+                        multiPv = 1,
+                        showWdl = true,
+                        limitStrength = limit,
+                        uciElo = targetElo,
+                        useExp = cfg.useExp,
+                        useNnue = cfg.useNnue
+                    )
                 )
-            )
 
-            val moveTime = if (limit) 600L else 1200L
-            val res = engine.analyze(STARTPOS_FEN, cur.movesUci, depth = 0, movetimeMs = moveTime, multiPv = 1)
-            val before = _playState.value.position
-            val botMove = before.parseUci(res.bestMoveUci) ?: before.generateLegalMoves().firstOrNull()
-            if (botMove == null || !_playState.value.gameActive) {
+                val moveTime = if (limit) 550L else 1100L
+                val searchRes = engine.analyze(
+                    snap.startFen,
+                    snap.movesUci,
+                    depth = 0,
+                    movetimeMs = moveTime,
+                    multiPv = 1
+                )
+
+                val current = _playState.value
+                if (!current.gameActive || current.mode == PlayMode.PASS_AND_PLAY) return@launch
+
+                val topLine = searchRes.lines.firstOrNull()
+                val whiteEval = if (topLine != null) {
+                    if (current.position.sideToMove == Color.WHITE) topLine.eval else topLine.eval.negated()
+                } else current.liveEvalWhite
+
+                val outcome = PlaySessionLogic.applyEngineMove(current, searchRes.bestMoveUci)
+                _playState.value = outcome.state.copy(liveEvalWhite = whiteEval)
+                if (outcome.accepted && outcome.move != null) {
+                    sound.playMove(outcome.move, outcome.givesCheck)
+                }
+                if (!outcome.state.gameActive) {
+                    clockJob?.cancel()
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Guarantee input unlocks even if native search throws unexpectedly.
+                _playState.update { it.copy(statusText = "Engine error — your turn") }
+            } finally {
                 _playState.update { it.copy(engineThinking = false) }
-                return@launch
             }
-            val san = before.toSan(botMove)
-            val after = before.makeMoveCopy(botMove)
-            sound.playMove(botMove, after.inCheck())
-
-            val inc = _playState.value.timeControl.incSeconds
-            _playState.update {
-                it.copy(
-                    position = after,
-                    movesUci = it.movesUci + botMove.toUci(),
-                    movesSan = it.movesSan + san,
-                    whiteTimeSec = if (it.playerColor == Color.BLACK) it.whiteTimeSec + inc else it.whiteTimeSec,
-                    blackTimeSec = if (it.playerColor == Color.WHITE) it.blackTimeSec + inc else it.blackTimeSec,
-                    engineThinking = false,
-                    statusText = "Your move"
-                )
-            }
-            checkAndFinishIfOver(after)
         }
     }
 
     fun requestHint() {
         val cur = _playState.value
-        if (!cur.gameActive || cur.engineThinking) return
+        if (!cur.gameActive || cur.engineThinking || cur.mode == PlayMode.PASS_AND_PLAY) return
         viewModelScope.launch {
             val cfg = _settings.value
             engine.applyConfig(
                 EngineConfig(threads = cfg.threads, hashMb = cfg.hashMb, multiPv = 1, limitStrength = false, useNnue = cfg.useNnue)
             )
-            val res = engine.analyze(STARTPOS_FEN, cur.movesUci, depth = 9, multiPv = 1)
+            val res = engine.analyze(cur.startFen, cur.movesUci, depth = 9, multiPv = 1)
             _playState.update { it.copy(hintMoveUci = res.bestMoveUci, coachMessage = "Hint: consider ${res.bestMoveUci}") }
         }
     }
 
     fun takebackBotMove() {
         val cur = _playState.value
-        if (cur.movesUci.size < 2 || cur.engineThinking) return
-        val newUci = cur.movesUci.dropLast(2)
-        val newSan = cur.movesSan.dropLast(2)
-        var pos = ChessPosition.startpos()
+        if (cur.engineThinking) return
+        val dropCount = if (cur.mode == PlayMode.PASS_AND_PLAY) 1 else 2
+        if (cur.movesUci.size < dropCount) return
+        val newUci = cur.movesUci.dropLast(dropCount)
+        val newSan = cur.movesSan.dropLast(dropCount)
+        var pos = ChessPosition.fromFen(cur.startFen) ?: ChessPosition.startpos()
         for (u in newUci) {
             pos = pos.parseUci(u)?.let { pos.makeMoveCopy(it) } ?: break
         }
+        val flipped = if (cur.mode == PlayMode.PASS_AND_PLAY && cur.orientationMode == OrientationMode.AUTO_FLIP) {
+            pos.sideToMove == Color.BLACK
+        } else cur.flipped
         _playState.update {
             it.copy(
                 position = pos,
                 movesUci = newUci,
                 movesSan = newSan,
                 hintMoveUci = null,
-                statusText = "Took back move — your turn"
+                flipped = flipped,
+                gameActive = true,
+                gameResult = null,
+                resultReason = null,
+                showResultModal = false,
+                statusText = if (it.mode == PlayMode.PASS_AND_PLAY) {
+                    "Undid move — ${if (pos.sideToMove == Color.WHITE) it.whitePlayerName else it.blackPlayerName} to move"
+                } else "Took back move — your turn"
             )
+        }
+    }
+
+    fun offerDraw() {
+        val cur = _playState.value
+        if (!cur.gameActive) return
+        if (cur.mode == PlayMode.PASS_AND_PLAY) {
+            _playState.update {
+                it.copy(showDrawOfferDialog = true, drawOfferedBy = cur.position.sideToMove)
+            }
+        } else {
+            finishPlayGame("1/2-1/2", "Draw by mutual agreement")
+        }
+    }
+
+    fun respondDrawOffer(accept: Boolean) {
+        _playState.update { it.copy(showDrawOfferDialog = false, drawOfferedBy = null) }
+        if (accept) {
+            finishPlayGame("1/2-1/2", "Draw by mutual agreement")
         }
     }
 
     fun resignBotGame() {
         val cur = _playState.value
         if (!cur.gameActive) return
-        val res = if (cur.playerColor == Color.WHITE) "0-1" else "1-0"
-        finishBotGame(res, "You resigned")
-    }
-
-    private fun checkAndFinishIfOver(pos: ChessPosition): Boolean {
-        return when {
-            pos.isCheckmate() -> {
-                val res = if (pos.sideToMove == Color.WHITE) "0-1" else "1-0"
-                val text = if (pos.sideToMove == _playState.value.playerColor) "Checkmate — Bot wins" else "Checkmate — You win!"
-                finishBotGame(res, text)
-                true
-            }
-            pos.isStalemate() -> {
-                finishBotGame("1/2-1/2", "Draw by stalemate")
-                true
-            }
-            pos.isInsufficientMaterial() -> {
-                finishBotGame("1/2-1/2", "Draw by insufficient material")
-                true
-            }
-            pos.halfmoveClock >= 100 -> {
-                finishBotGame("1/2-1/2", "Draw by 50-move rule")
-                true
-            }
-            else -> false
+        if (cur.mode == PlayMode.PASS_AND_PLAY) {
+            val resigner = cur.position.sideToMove
+            val res = if (resigner == Color.WHITE) "0-1" else "1-0"
+            val winnerName = if (resigner == Color.WHITE) cur.blackPlayerName else cur.whitePlayerName
+            finishPlayGame(res, "$winnerName wins by resignation")
+        } else {
+            val res = if (cur.playerColor == Color.WHITE) "0-1" else "1-0"
+            finishPlayGame(res, "You resigned")
         }
     }
 
-    private fun finishBotGame(result: String, message: String) {
+    private fun finishPlayGame(result: String, message: String) {
         engine.stop()
         botJob?.cancel()
         clockJob?.cancel()
         _playState.update {
-            it.copy(gameActive = false, engineThinking = false, gameResult = result, statusText = message)
+            it.copy(
+                gameActive = false,
+                engineThinking = false,
+                paused = false,
+                gameResult = result,
+                resultReason = message,
+                showResultModal = true,
+                statusText = message
+            )
         }
     }
 
     fun buildCurrentBotPgn(): String {
         val st = _playState.value
-        val white = if (st.playerColor == Color.WHITE) "You" else st.activeBot.name
-        val black = if (st.playerColor == Color.BLACK) "You" else st.activeBot.name
+        val (white, black, event) = when (st.mode) {
+            PlayMode.PASS_AND_PLAY -> Triple(st.whitePlayerName, st.blackPlayerName, "ARCHON Pass & Play")
+            PlayMode.ENGINE -> Triple(
+                if (st.playerColor == Color.WHITE) "You" else "ARCHON (${st.customElo})",
+                if (st.playerColor == Color.BLACK) "You" else "ARCHON (${st.customElo})",
+                "ARCHON Engine Sparring"
+            )
+            PlayMode.BOTS -> Triple(
+                if (st.playerColor == Color.WHITE) "You" else st.activeBot.name,
+                if (st.playerColor == Color.BLACK) "You" else st.activeBot.name,
+                "ARCHON Bot Match"
+            )
+        }
         val res = st.gameResult ?: "*"
         val sb = StringBuilder()
-        sb.appendLine("[Event \"ARCHON Offline Bot Game\"]")
+        sb.appendLine("[Event \"$event\"]")
         sb.appendLine("[Site \"ARCHON Android\"]")
         sb.appendLine("[White \"$white\"]")
         sb.appendLine("[Black \"$black\"]")
         sb.appendLine("[Result \"$res\"]")
+        if (st.startFen != STARTPOS_FEN) {
+            sb.appendLine("[SetUp \"1\"]")
+            sb.appendLine("[FEN \"${st.startFen}\"]")
+        }
         sb.appendLine()
         for (i in st.movesSan.indices) {
             if (i % 2 == 0) sb.append("${i / 2 + 1}. ")
@@ -865,9 +1022,17 @@ class ArchonViewModel(application: Application) : AndroidViewModel(application) 
         val game = outcome.games.firstOrNull() ?: return
         val st = _playState.value
         val botColor = st.playerColor.opposite()
-        val archonLost = (botColor == Color.WHITE && st.gameResult == "0-1") ||
-            (botColor == Color.BLACK && st.gameResult == "1-0")
-        startGameReview(game, source = "Bot (${st.activeBot.name})", isArchonLoss = archonLost)
+        val archonLost = st.mode != PlayMode.PASS_AND_PLAY && (
+            (botColor == Color.WHITE && st.gameResult == "0-1") ||
+                (botColor == Color.BLACK && st.gameResult == "1-0")
+            )
+        val sourceLabel = when (st.mode) {
+            PlayMode.PASS_AND_PLAY -> "Pass & Play"
+            PlayMode.ENGINE -> "Engine (${st.customElo})"
+            PlayMode.BOTS -> "Bot (${st.activeBot.name})"
+        }
+        _playState.update { it.copy(showResultModal = false) }
+        startGameReview(game, source = sourceLabel, isArchonLoss = archonLost)
     }
 
     fun saveBotGameToMemory() {
@@ -876,14 +1041,15 @@ class ArchonViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch {
             _brainBusy.value = true
             val botColor = st.playerColor.opposite()
-            val learned = engine.teachFromGame(STARTPOS_FEN, st.movesUci, botColor, dropThresholdCp = 120, researchDepth = 8)
+            val learned = engine.teachFromGame(st.startFen, st.movesUci, botColor, dropThresholdCp = 120, researchDepth = 8)
             engine.saveExpFile(expFile.absolutePath)
+            val rivalName = if (st.mode == PlayMode.BOTS) st.activeBot.name else "ARCHON (${st.customElo})"
             withContext(Dispatchers.IO) {
                 repository.insert(
                     SavedGameRecord(
-                        title = "You vs ${st.activeBot.name}",
-                        white = if (st.playerColor == Color.WHITE) "You" else st.activeBot.name,
-                        black = if (st.playerColor == Color.BLACK) "You" else st.activeBot.name,
+                        title = "You vs $rivalName",
+                        white = if (st.playerColor == Color.WHITE) "You" else rivalName,
+                        black = if (st.playerColor == Color.BLACK) "You" else rivalName,
                         result = st.gameResult ?: "*",
                         opening = ecoTrie.findOpening(st.movesUci)?.name ?: "",
                         pgn = buildCurrentBotPgn(),
@@ -901,7 +1067,7 @@ class ArchonViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     // -------------------------------------------------------------------------
-    // Tab 4: Analysis Board
+    // Analysis Board
     // -------------------------------------------------------------------------
     fun toggleAnalysisRun() {
         if (_analysisState.value.isRunning) stopAnalysis() else startAnalysis()
@@ -1039,7 +1205,7 @@ class ArchonViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     // -------------------------------------------------------------------------
-    // Tab 5: Brain & Settings
+    // Brain & Settings
     // -------------------------------------------------------------------------
     fun updateSettings(transform: (UserSettings) -> UserSettings) {
         val updated = transform(_settings.value)
@@ -1163,6 +1329,8 @@ class ArchonViewModel(application: Application) : AndroidViewModel(application) 
 
     override fun onCleared() {
         super.onCleared()
+        botJob?.cancel()
+        clockJob?.cancel()
         engine.close()
         sound.release()
     }

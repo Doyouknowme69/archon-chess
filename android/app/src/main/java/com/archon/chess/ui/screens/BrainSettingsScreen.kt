@@ -3,6 +3,7 @@ package com.archon.chess.ui.screens
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -94,7 +95,11 @@ fun BrainSettingsScreen(vm: ArchonViewModel) {
         Text("Brain & Engine Settings", style = MaterialTheme.typography.headlineSmall)
 
         // Active NNUE Brain Card
-        Card(colors = CardDefaults.cardColors(containerColor = ArchonColors.Surface), shape = RoundedCornerShape(16.dp)) {
+        Card(
+            colors = CardDefaults.cardColors(containerColor = ArchonColors.Surface),
+            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier.fillMaxWidth().border(1.dp, ArchonColors.SurfaceBorder, RoundedCornerShape(16.dp))
+        ) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon(Icons.Rounded.AutoAwesome, null, tint = ArchonColors.Accent, modifier = Modifier.size(18.dp))
@@ -139,7 +144,11 @@ fun BrainSettingsScreen(vm: ArchonViewModel) {
         }
 
         // Instant On-Device Learning (archon.exp) + Colab Kit Export
-        Card(colors = CardDefaults.cardColors(containerColor = ArchonColors.Surface), shape = RoundedCornerShape(16.dp)) {
+        Card(
+            colors = CardDefaults.cardColors(containerColor = ArchonColors.Surface),
+            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier.fillMaxWidth().border(1.dp, ArchonColors.SurfaceBorder, RoundedCornerShape(16.dp))
+        ) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon(Icons.Rounded.Psychology, null, tint = ArchonColors.AccentEmerald, modifier = Modifier.size(18.dp))
@@ -177,7 +186,11 @@ fun BrainSettingsScreen(vm: ArchonViewModel) {
         }
 
         // Performance & Memory (safe 6GB RAM Android defaults)
-        Card(colors = CardDefaults.cardColors(containerColor = ArchonColors.Surface), shape = RoundedCornerShape(16.dp)) {
+        Card(
+            colors = CardDefaults.cardColors(containerColor = ArchonColors.Surface),
+            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier.fillMaxWidth().border(1.dp, ArchonColors.SurfaceBorder, RoundedCornerShape(16.dp))
+        ) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon(Icons.Rounded.Memory, null, tint = ArchonColors.AccentAmber, modifier = Modifier.size(18.dp))
@@ -204,7 +217,11 @@ fun BrainSettingsScreen(vm: ArchonViewModel) {
         }
 
         // Board & Feedback Preferences
-        Card(colors = CardDefaults.cardColors(containerColor = ArchonColors.Surface), shape = RoundedCornerShape(16.dp)) {
+        Card(
+            colors = CardDefaults.cardColors(containerColor = ArchonColors.Surface),
+            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier.fillMaxWidth().border(1.dp, ArchonColors.SurfaceBorder, RoundedCornerShape(16.dp))
+        ) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Board & Feedback", style = MaterialTheme.typography.titleMedium)
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -229,7 +246,11 @@ fun BrainSettingsScreen(vm: ArchonViewModel) {
         }
 
         // Optional Syzygy Tablebase Folder
-        Card(colors = CardDefaults.cardColors(containerColor = ArchonColors.Surface), shape = RoundedCornerShape(16.dp)) {
+        Card(
+            colors = CardDefaults.cardColors(containerColor = ArchonColors.Surface),
+            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier.fillMaxWidth().border(1.dp, ArchonColors.SurfaceBorder, RoundedCornerShape(16.dp))
+        ) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Optional Syzygy Tablebases", style = MaterialTheme.typography.titleMedium)
                 OutlinedTextField(

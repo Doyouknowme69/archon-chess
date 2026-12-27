@@ -190,7 +190,11 @@ fun AnalysisScreen(vm: ArchonViewModel) {
         }
 
         // Multi-PV Selector & Lines
-        Card(colors = CardDefaults.cardColors(containerColor = ArchonColors.Surface), shape = RoundedCornerShape(14.dp)) {
+        Card(
+            colors = CardDefaults.cardColors(containerColor = ArchonColors.Surface),
+            shape = RoundedCornerShape(14.dp),
+            modifier = Modifier.fillMaxWidth().border(1.dp, ArchonColors.SurfaceBorder, RoundedCornerShape(14.dp))
+        ) {
             Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Text("Live Multi-PV Lines", style = MaterialTheme.typography.titleSmall)
@@ -242,7 +246,11 @@ fun AnalysisScreen(vm: ArchonViewModel) {
         }
 
         // Offline ECO Opening Explorer
-        Card(colors = CardDefaults.cardColors(containerColor = ArchonColors.Surface), shape = RoundedCornerShape(14.dp)) {
+        Card(
+            colors = CardDefaults.cardColors(containerColor = ArchonColors.Surface),
+            shape = RoundedCornerShape(14.dp),
+            modifier = Modifier.fillMaxWidth().border(1.dp, ArchonColors.SurfaceBorder, RoundedCornerShape(14.dp))
+        ) {
             Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Icon(Icons.Rounded.Book, null, tint = ArchonColors.AccentAmber, modifier = Modifier.size(16.dp))
