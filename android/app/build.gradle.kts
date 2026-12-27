@@ -67,6 +67,7 @@ android {
             isMinifyEnabled = false
         }
         release {
+            isDebuggable = false
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(

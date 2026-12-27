@@ -4,13 +4,34 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+    <!-- Sculpted minimal Chess Knight with Crown notch (warm ivory + burnished gold) -->
+    <!-- Minimal crown notch above brow -->
     <path
-        android:fillColor="#FF38BDF8"
-        android:strokeColor="#FFF1F5F9"
-        android:strokeWidth="2.5"
-        android:strokeLineJoin="round"
-        android:pathData="M30,74 L78,74 L74,40 L62,53 L54,32 L46,53 L34,40 Z" />
+        android:fillColor="#FFE6B85C"
+        android:pathData="M43,31 L46,23 L52,28 L57,21 L62,29 L60,33 L45,33 Z" />
+    <!-- Iconic sculpted knight silhouette -->
     <path
-        android:fillColor="#FFF1F5F9"
-        android:pathData="M34,79 L74,79 L74,84 L34,84 Z" />
+        android:fillColor="#FFF4F5F7"
+        android:pathData="M34,76 L34,70 L42,61 C40,56 39,50 41,45 L33,50 L29,45 L41,32 L59,32 C68,32 74,40 72,53 C70,63 65,69 65,70 L72,70 L72,76 Z" />
+    <!-- Subtle inner jawline cut (negative space in matte charcoal) -->
+    <path
+        android:fillColor="#FF101217"
+        android:pathData="M46,43 C47,41.5 49,41.5 50,43 C49,44 47,44 46,43 Z" />
+    <path
+        android:strokeColor="#FF101217"
+        android:strokeWidth="2.4"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000"
+        android:pathData="M41,49 L49,47" />
+    <!-- Clean burnished gold base bar -->
+    <path
+        android:fillColor="#FFE6B85C"
+        android:pathData="M32,79 L74,79 L74,83 L32,83 Z" />
+    <!-- Crisp gold mane accent line -->
+    <path
+        android:strokeColor="#FFE6B85C"
+        android:strokeWidth="2.2"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000"
+        android:pathData="M59,36 C65,41 67,51 62,64" />
 </vector>

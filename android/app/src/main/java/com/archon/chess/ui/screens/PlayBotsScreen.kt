@@ -38,21 +38,26 @@ import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -70,6 +75,8 @@ import com.archon.chess.engine.Color as ChessColor
 import com.archon.chess.engine.Squares
 import com.archon.chess.ui.ArchonViewModel
 import com.archon.chess.ui.BOT_PRESETS
+import com.archon.chess.ui.BOT_SHEET_TIME_CONTROLS
+import com.archon.chess.ui.BotCategory
 import com.archon.chess.ui.BotPreset
 import com.archon.chess.ui.ENGINE_OPENINGS
 import com.archon.chess.ui.OrientationMode
@@ -87,6 +94,7 @@ import com.archon.chess.ui.board.PlayerHudBar
 import com.archon.chess.ui.board.botAvatarRes
 import com.archon.chess.ui.theme.ArchonColors
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PlayBotsScreen(vm: ArchonViewModel) {
     val st by vm.playState.collectAsState()
@@ -94,6 +102,10 @@ fun PlayBotsScreen(vm: ArchonViewModel) {
     val brainBusy by vm.brainBusy.collectAsState()
     val hapticTick by vm.lowTimeHapticTick.collectAsState()
     val haptics = LocalHapticFeedback.current
+
+    var sheetBot by remember { mutableStateOf<BotPreset?>(null) }
+    var sheetSide by remember { mutableStateOf(SidePreference.WHITE) }
+    var sheetTimeControl by remember { mutableStateOf(TimeControlPreset.RAPID_10_0) }
 
     LaunchedEffect(hapticTick) {
         if (hapticTick > 0 && settings.hapticsEnabled) {
@@ -103,18 +115,16 @@ fun PlayBotsScreen(vm: ArchonViewModel) {
 
     val isPassAndPlay = st.mode == PlayMode.PASS_AND_PLAY
     val showClock = st.timeControl != TimeControlPreset.UNLIMITED
-    val captured = PlaySessionLogic.computeCaptured(st.position)
+    val captured = remember(st.position) { PlaySessionLogic.computeCaptured(st.position) }
     val interactive = PlaySessionLogic.isInteractive(st)
 
-    val hintArrows = buildList {
+    val hintArrows = remember(st.hintMoveUci, isPassAndPlay) {
         val h = st.hintMoveUci
         if (h != null && h.length >= 4 && !isPassAndPlay) {
             val f = Squares.parse(h.substring(0, 2))
             val t = Squares.parse(h.substring(2, 4))
-            if (f != Squares.NONE && t != Squares.NONE) {
-                add(BoardArrow(f, t, Color(0xCC34D399), 0.16f))
-            }
-        }
+            if (f != Squares.NONE && t != Squares.NONE) listOf(BoardArrow(f, t, Color(0xCC38C985), 0.16f)) else emptyList()
+        } else emptyList()
     }
 
     Column(
@@ -122,16 +132,16 @@ fun PlayBotsScreen(vm: ArchonViewModel) {
             .fillMaxSize()
             .background(ArchonColors.Bg)
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        // 3-way Mode Selector (Bots / Engine / Pass & Play)
+        // Clean 3-way mode selector (Bots / Engine / Pass & Play)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp))
+                .clip(RoundedCornerShape(12.dp))
                 .background(ArchonColors.Surface)
-                .border(1.dp, ArchonColors.SurfaceBorder, RoundedCornerShape(14.dp))
+                .border(1.dp, ArchonColors.SurfaceBorder, RoundedCornerShape(12.dp))
                 .padding(4.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
@@ -140,13 +150,8 @@ fun PlayBotsScreen(vm: ArchonViewModel) {
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(if (selected) ArchonColors.AccentEmerald.copy(alpha = 0.2f) else Color.Transparent)
-                        .border(
-                            1.dp,
-                            if (selected) ArchonColors.AccentEmerald.copy(alpha = 0.55f) else Color.Transparent,
-                            RoundedCornerShape(10.dp)
-                        )
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(if (selected) ArchonColors.Gold.copy(alpha = 0.16f) else Color.Transparent)
                         .clickable { vm.setPlayMode(mode) }
                         .padding(vertical = 8.dp),
                     contentAlignment = Alignment.Center
@@ -154,15 +159,15 @@ fun PlayBotsScreen(vm: ArchonViewModel) {
                     Text(
                         mode.label,
                         fontSize = 12.sp,
-                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                        color = if (selected) ArchonColors.AccentEmerald else ArchonColors.TextSecondary,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                        color = if (selected) ArchonColors.Gold else ArchonColors.TextSecondary,
                         maxLines = 1
                     )
                 }
             }
         }
 
-        // Animated Bot Speech Bubble above board in Bots mode
+        // Fixed-height 52.dp bot speech bubble (ZERO vertical board jump)
         if (st.mode == PlayMode.BOTS) {
             BotSpeechBubble(
                 text = st.botSpeech ?: st.activeBot.quote,
@@ -171,7 +176,7 @@ fun PlayBotsScreen(vm: ArchonViewModel) {
             )
         }
 
-        // Determine top vs bottom HUD players based on flip / mode
+        // Player HUD coordinates
         val topColor = if (st.flipped) ChessColor.WHITE else ChessColor.BLACK
         val bottomColor = topColor.opposite()
         val faceToFaceActive = isPassAndPlay && st.orientationMode == OrientationMode.FACE_TO_FACE
@@ -185,7 +190,7 @@ fun PlayBotsScreen(vm: ArchonViewModel) {
             c == st.playerColor -> Triple("You", null, null)
             st.mode == PlayMode.BOTS -> Triple(
                 st.activeBot.name,
-                "${st.activeBot.elo} • ${st.activeBot.playstyleTag}",
+                "${st.activeBot.elo} • ${st.activeBot.subtitle}",
                 botAvatarRes(st.activeBot.id)
             )
             else -> Triple(
@@ -200,9 +205,7 @@ fun PlayBotsScreen(vm: ArchonViewModel) {
         val topCaptured = if (topColor == ChessColor.WHITE) captured.whiteCaptured else captured.blackCaptured
         val botCaptured = if (bottomColor == ChessColor.WHITE) captured.whiteCaptured else captured.blackCaptured
         val topAdv = if (topColor == ChessColor.WHITE) captured.whiteMaterialDiff else -captured.whiteMaterialDiff
-        val botAdv = -topAdv
 
-        // Top Player HUD Bar (rotated 180° in Face-to-Face tabletop mode!)
         PlayerHudBar(
             name = topName,
             subtitle = topSub,
@@ -217,7 +220,7 @@ fun PlayBotsScreen(vm: ArchonViewModel) {
             isThinking = st.engineThinking && topColor != st.playerColor && !isPassAndPlay
         )
 
-        // Chessboard (with optional Live Eval Bar in Engine mode)
+        // Zero-allocation 60 FPS Chessboard
         val showEval = st.mode == PlayMode.ENGINE && st.showLiveEvalBar
         if (showEval) {
             BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
@@ -236,7 +239,6 @@ fun PlayBotsScreen(vm: ArchonViewModel) {
                         position = st.position,
                         boardTheme = settings.boardTheme,
                         flipped = st.flipped,
-                        faceToFace = false,
                         showCoordinates = settings.showCoordinates,
                         interactive = interactive,
                         hapticsEnabled = settings.hapticsEnabled,
@@ -263,7 +265,6 @@ fun PlayBotsScreen(vm: ArchonViewModel) {
             )
         }
 
-        // Bottom Player HUD Bar
         PlayerHudBar(
             name = botName,
             subtitle = botSub,
@@ -271,31 +272,28 @@ fun PlayBotsScreen(vm: ArchonViewModel) {
             isActive = st.gameActive && !st.paused && st.position.sideToMove == bottomColor,
             avatarRes = botAvatar,
             captured = botCaptured,
-            materialAdvantage = botAdv.coerceAtLeast(0),
+            materialAdvantage = (-topAdv).coerceAtLeast(0),
             showClock = showClock,
             clockMs = if (bottomColor == ChessColor.WHITE) st.whiteTimeMs else st.blackTimeMs,
-            rotated180 = false,
             isThinking = st.engineThinking && bottomColor != st.playerColor && !isPassAndPlay
         )
 
-        // Status / turn indicator + Action bar
         if (st.paused) {
             Surface(
                 shape = RoundedCornerShape(10.dp),
-                color = ArchonColors.AccentAmber.copy(alpha = 0.16f),
-                modifier = Modifier.fillMaxWidth().border(1.dp, ArchonColors.AccentAmber.copy(alpha = 0.5f), RoundedCornerShape(10.dp))
+                color = ArchonColors.Gold.copy(alpha = 0.14f),
+                modifier = Modifier.fillMaxWidth().border(1.dp, ArchonColors.Gold.copy(alpha = 0.4f), RoundedCornerShape(10.dp))
             ) {
                 Text(
-                    "Match Paused — Tap Resume to continue clocks",
+                    "Paused — tap Resume to continue clocks",
                     fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = ArchonColors.AccentAmber,
+                    color = ArchonColors.Gold,
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
                 )
             }
         }
 
-        // Match Controls Row
+        // Action Controls Row
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceEvenly,
@@ -303,18 +301,14 @@ fun PlayBotsScreen(vm: ArchonViewModel) {
         ) {
             if (isPassAndPlay) {
                 IconButton(onClick = vm::togglePausePlay, enabled = st.gameActive && showClock) {
-                    Icon(
-                        if (st.paused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
-                        if (st.paused) "Resume" else "Pause",
-                        tint = if (st.paused) ArchonColors.AccentAmber else ArchonColors.TextPrimary
-                    )
+                    Icon(if (st.paused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause, "Pause", tint = if (st.paused) ArchonColors.Gold else ArchonColors.TextPrimary)
                 }
                 IconButton(onClick = vm::offerDraw, enabled = st.gameActive) {
-                    Icon(Icons.Rounded.Handshake, "Offer Draw", tint = ArchonColors.Accent)
+                    Icon(Icons.Rounded.Handshake, "Offer Draw", tint = ArchonColors.Info)
                 }
             } else {
                 IconButton(onClick = vm::requestHint, enabled = st.gameActive && !st.engineThinking) {
-                    Icon(Icons.Rounded.Lightbulb, "Hint", tint = ArchonColors.AccentAmber)
+                    Icon(Icons.Rounded.Lightbulb, "Hint", tint = ArchonColors.Gold)
                 }
             }
             IconButton(
@@ -327,16 +321,21 @@ fun PlayBotsScreen(vm: ArchonViewModel) {
                 Icon(Icons.Rounded.SwapVert, "Flip", tint = ArchonColors.TextSecondary)
             }
             Button(
-                onClick = vm::startNewPlayGame,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = ArchonColors.AccentEmerald,
-                    contentColor = Color(0xFF052016)
-                ),
-                shape = RoundedCornerShape(12.dp)
+                onClick = {
+                    if (st.mode == PlayMode.BOTS && !st.gameActive) {
+                        sheetBot = st.activeBot
+                        sheetSide = st.sidePreference
+                        sheetTimeControl = st.timeControl
+                    } else {
+                        vm.startNewPlayGame()
+                    }
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = ArchonColors.Emerald, contentColor = Color(0xFF071E13)),
+                shape = RoundedCornerShape(10.dp)
             ) {
                 Icon(Icons.Rounded.Refresh, null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(4.dp))
-                Text(if (st.gameActive) "Restart" else "Start", fontWeight = FontWeight.Bold)
+                Text(if (st.gameActive) "Restart" else "Start", fontWeight = FontWeight.SemiBold)
             }
             if (st.gameActive) {
                 IconButton(onClick = vm::resignBotGame) {
@@ -345,7 +344,7 @@ fun PlayBotsScreen(vm: ArchonViewModel) {
             }
         }
 
-        // Scrollable Move History Strip
+        // Move Strip
         if (st.movesSan.isNotEmpty()) {
             val moveListState = rememberLazyListState()
             LaunchedEffect(st.movesSan.size) {
@@ -358,33 +357,22 @@ fun PlayBotsScreen(vm: ArchonViewModel) {
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(7.dp))
-                            .background(if (isLast) ArchonColors.AccentEmerald.copy(alpha = 0.22f) else ArchonColors.Surface)
-                            .border(
-                                1.dp,
-                                if (isLast) ArchonColors.AccentEmerald.copy(alpha = 0.6f) else ArchonColors.SurfaceBorder,
-                                RoundedCornerShape(7.dp)
-                            )
+                            .background(if (isLast) ArchonColors.Emerald.copy(alpha = 0.2f) else ArchonColors.Surface)
+                            .border(1.dp, if (isLast) ArchonColors.Emerald.copy(alpha = 0.5f) else ArchonColors.SurfaceBorder, RoundedCornerShape(7.dp))
                             .padding(horizontal = 8.dp, vertical = 4.dp)
                     ) {
-                        Text(label, fontSize = 12.sp, fontWeight = if (isLast) FontWeight.Bold else FontWeight.Normal, color = ArchonColors.TextPrimary)
+                        Text(label, fontSize = 12.sp, fontWeight = if (isLast) FontWeight.SemiBold else FontWeight.Normal, color = ArchonColors.TextPrimary)
                     }
                 }
             }
         }
 
-        // Live Coach Note (Bots/Engine)
         if (!isPassAndPlay && st.coachMessage != null) {
-            GlassCard(accentBorder = ArchonColors.AccentEmerald.copy(alpha = 0.35f), modifier = Modifier.fillMaxWidth()) {
-                Text(
-                    st.coachMessage!!,
-                    modifier = Modifier.padding(10.dp),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = ArchonColors.AccentEmerald
-                )
+            GlassCard(accentBorder = ArchonColors.Emerald.copy(alpha = 0.35f), modifier = Modifier.fillMaxWidth()) {
+                Text(st.coachMessage!!, modifier = Modifier.padding(11.dp), style = MaterialTheme.typography.bodySmall, color = ArchonColors.Emerald)
             }
         }
 
-        // Post-game / mid-game Review & Teach ARCHON card
         if (st.gameResult != null || st.movesUci.size >= 4) {
             GlassCard(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -392,53 +380,120 @@ fun PlayBotsScreen(vm: ArchonViewModel) {
                         Button(
                             onClick = vm::reviewCurrentBotGame,
                             modifier = Modifier.weight(1f),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = ArchonColors.Accent,
-                                contentColor = Color(0xFF061523)
-                            )
+                            colors = ButtonDefaults.buttonColors(containerColor = ArchonColors.Gold, contentColor = Color(0xFF241B08))
                         ) {
                             Icon(Icons.Rounded.Assessment, null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text(if (isPassAndPlay) "Review Match" else "Review Game", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Text(if (isPassAndPlay) "Review Match" else "Review Game", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                         }
                         if (!isPassAndPlay) {
                             Button(
                                 onClick = vm::saveBotGameToMemory,
                                 enabled = !brainBusy,
                                 modifier = Modifier.weight(1f),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = ArchonColors.AccentEmerald,
-                                    contentColor = Color(0xFF052016)
-                                )
+                                colors = ButtonDefaults.buttonColors(containerColor = ArchonColors.Emerald, contentColor = Color(0xFF071E13))
                             ) {
                                 Icon(Icons.Rounded.Psychology, null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(6.dp))
-                                Text("Teach ARCHON", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                Text("Teach ARCHON", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                             }
                         }
                     }
                     st.lastSavedMemoryCount?.let { count ->
-                        Text(
-                            "Saved $count learned corrections to archon.exp!",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = ArchonColors.AccentEmerald
-                        )
+                        Text("Saved $count corrections to archon.exp.", style = MaterialTheme.typography.bodySmall, color = ArchonColors.Emerald)
                     }
                 }
             }
         }
 
-        // Mode-specific Setup Card
+        // Mode-specific browser / setup
         when (st.mode) {
-            PlayMode.BOTS -> BotsSetupCard(st, settings.liveCoachEnabled, vm)
+            PlayMode.BOTS -> BotsHubCard(
+                st = st,
+                liveCoach = settings.liveCoachEnabled,
+                onSelectCategory = vm::setBotCategory,
+                onTapBot = { bot ->
+                    sheetBot = bot
+                    sheetSide = st.sidePreference
+                    sheetTimeControl = st.timeControl
+                },
+                onToggleCoach = { enabled -> vm.updateSettings { it.copy(liveCoachEnabled = enabled) } }
+            )
             PlayMode.ENGINE -> EngineSetupCard(st, vm)
             PlayMode.PASS_AND_PLAY -> PassAndPlaySetupCard(st, vm)
         }
-
         Spacer(Modifier.height(10.dp))
     }
 
-    // Draw Offer Confirmation Dialog (Pass & Play opponent confirmation)
+    // Sleek Bot Pre-Game Match Sheet
+    val pendingBot = sheetBot
+    if (pendingBot != null) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = { sheetBot = null },
+            sheetState = sheetState,
+            containerColor = ArchonColors.SurfaceElevated
+        ) {
+            val accent = Color(pendingBot.accentHex)
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 26.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Image(
+                        painter = painterResource(botAvatarRes(pendingBot.id)),
+                        contentDescription = pendingBot.name,
+                        modifier = Modifier.size(72.dp).clip(CircleShape)
+                    )
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(pendingBot.name, style = MaterialTheme.typography.headlineSmall)
+                        Text(
+                            "${pendingBot.subtitle} • ${if (pendingBot.limitStrength) "Elo ${pendingBot.elo}" else "Max NNUE"} • ${pendingBot.playstyleTag}",
+                            fontSize = 12.sp,
+                            color = accent,
+                            fontWeight = FontWeight.Medium
+                        )
+                        Text(pendingBot.quote, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+
+                Text("Play As", style = MaterialTheme.typography.titleSmall)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SidePreference.entries.forEach { pref ->
+                        FilterChip(
+                            selected = sheetSide == pref,
+                            onClick = { sheetSide = pref },
+                            label = { Text(pref.label) }
+                        )
+                    }
+                }
+
+                Text("Time Control", style = MaterialTheme.typography.titleSmall)
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(BOT_SHEET_TIME_CONTROLS) { tc ->
+                        FilterChip(
+                            selected = sheetTimeControl == tc,
+                            onClick = { sheetTimeControl = tc },
+                            label = { Text(tc.label) }
+                        )
+                    }
+                }
+
+                Button(
+                    onClick = {
+                        sheetBot = null
+                        vm.startBotMatch(pendingBot, sheetSide, sheetTimeControl)
+                    },
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = ArchonColors.Emerald, contentColor = Color(0xFF071E13))
+                ) {
+                    Text("Start Match vs ${pendingBot.name}", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                }
+            }
+        }
+    }
+
     if (st.showDrawOfferDialog) {
         val offerer = if (st.drawOfferedBy == ChessColor.WHITE) st.whitePlayerName else st.blackPlayerName
         val receiver = if (st.drawOfferedBy == ChessColor.WHITE) st.blackPlayerName else st.whitePlayerName
@@ -448,18 +503,14 @@ fun PlayBotsScreen(vm: ArchonViewModel) {
             title = { Text("Draw Offered", color = ArchonColors.TextPrimary) },
             text = { Text("$offerer offers a draw. Does $receiver accept?", color = ArchonColors.TextSecondary) },
             confirmButton = {
-                Button(
-                    onClick = { vm.respondDrawOffer(true) },
-                    colors = ButtonDefaults.buttonColors(containerColor = ArchonColors.AccentEmerald, contentColor = Color(0xFF052016))
-                ) { Text("Accept Draw") }
+                Button(onClick = { vm.respondDrawOffer(true) }, colors = ButtonDefaults.buttonColors(containerColor = ArchonColors.Emerald, contentColor = Color(0xFF071E13))) {
+                    Text("Accept")
+                }
             },
-            dismissButton = {
-                TextButton(onClick = { vm.respondDrawOffer(false) }) { Text("Decline") }
-            }
+            dismissButton = { TextButton(onClick = { vm.respondDrawOffer(false) }) { Text("Decline") } }
         )
     }
 
-    // Match Result / Flag Timeout Modal
     if (st.showResultModal && st.gameResult != null) {
         AlertDialog(
             onDismissRequest = vm::dismissResultModal,
@@ -467,76 +518,91 @@ fun PlayBotsScreen(vm: ArchonViewModel) {
             title = {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
-                        text = when (st.gameResult) {
+                        when (st.gameResult) {
                             "1-0" -> "White Wins (1-0)"
                             "0-1" -> "Black Wins (0-1)"
                             else -> "Draw (½-½)"
                         },
-                        color = ArchonColors.AccentAmber,
-                        fontWeight = FontWeight.ExtraBold
+                        color = ArchonColors.Gold,
+                        fontWeight = FontWeight.Bold
                     )
                     Text(st.resultReason ?: "", style = MaterialTheme.typography.bodySmall)
                 }
             },
             text = {
                 Text(
-                    if (isPassAndPlay) "Send this match straight into Game Review to compare Accuracy % and blunders!"
-                    else "Review the game with Multi-PV 3 Coach analysis or rematch right away.",
+                    if (isPassAndPlay) "Send this match straight into Game Review to compare Accuracy % and blunders."
+                    else "Inspect key turning points in Game Review or start a rematch.",
                     color = ArchonColors.TextPrimary,
                     fontSize = 13.sp
                 )
             },
             confirmButton = {
-                Button(
-                    onClick = vm::reviewCurrentBotGame,
-                    colors = ButtonDefaults.buttonColors(containerColor = ArchonColors.Accent, contentColor = Color(0xFF061523))
-                ) {
-                    Text(if (isPassAndPlay) "Review This Match" else "Review Game", fontWeight = FontWeight.Bold)
+                Button(onClick = vm::reviewCurrentBotGame, colors = ButtonDefaults.buttonColors(containerColor = ArchonColors.Gold, contentColor = Color(0xFF241B08))) {
+                    Text(if (isPassAndPlay) "Review This Match" else "Review Game", fontWeight = FontWeight.SemiBold)
                 }
             },
-            dismissButton = {
-                TextButton(onClick = vm::startNewPlayGame) { Text("Rematch") }
-            }
+            dismissButton = { TextButton(onClick = vm::startNewPlayGame) { Text("Rematch") } }
         )
     }
 }
 
 @Composable
-private fun BotsSetupCard(st: PlayState, liveCoach: Boolean, vm: ArchonViewModel) {
+private fun BotsHubCard(
+    st: PlayState,
+    liveCoach: Boolean,
+    onSelectCategory: (BotCategory) -> Unit,
+    onTapBot: (BotPreset) -> Unit,
+    onToggleCoach: (Boolean) -> Unit
+) {
+    val bots = remember(st.botCategory) { BOT_PRESETS.filter { it.category == st.botCategory } }
     GlassCard(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Choose Your Bot Rival", style = MaterialTheme.typography.titleMedium)
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(BOT_PRESETS, key = { it.id }) { preset ->
-                    BotPortraitCard(
-                        preset = preset,
-                        selected = st.activeBot.id == preset.id,
-                        onClick = { vm.selectBotPreset(preset) }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                BotCategory.entries.forEach { cat ->
+                    FilterChip(
+                        selected = st.botCategory == cat,
+                        onClick = { onSelectCategory(cat) },
+                        label = { Text(cat.label, fontSize = 12.sp) }
                     )
                 }
             }
-            SideAndClockSelector(st, vm)
+            Text("Tap any bot to choose White / Black / Random & time control.", style = MaterialTheme.typography.bodySmall)
+            // Crisp 2-column portrait grid
+            for (rowBots in bots.chunked(2)) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    rowBots.forEach { bot ->
+                        BotRosterTile(
+                            preset = bot,
+                            selected = st.activeBot.id == bot.id,
+                            onClick = { onTapBot(bot) },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    if (rowBots.size == 1) Spacer(Modifier.weight(1f))
+                }
+            }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text("Live Coach Hints", style = MaterialTheme.typography.bodyMedium)
-                Switch(checked = liveCoach, onCheckedChange = { enabled -> vm.updateSettings { it.copy(liveCoachEnabled = enabled) } })
+                Switch(checked = liveCoach, onCheckedChange = onToggleCoach)
             }
         }
     }
 }
 
 @Composable
-private fun BotPortraitCard(preset: BotPreset, selected: Boolean, onClick: () -> Unit) {
+private fun BotRosterTile(
+    preset: BotPreset,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     val accent = Color(preset.accentHex)
     Column(
-        modifier = Modifier
-            .width(126.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(if (selected) accent.copy(alpha = 0.14f) else ArchonColors.SurfaceElevated)
-            .border(
-                width = if (selected) 1.5.dp else 1.dp,
-                color = if (selected) accent else ArchonColors.SurfaceBorder,
-                shape = RoundedCornerShape(16.dp)
-            )
+        modifier = modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(if (selected) accent.copy(alpha = 0.12f) else ArchonColors.SurfaceElevated)
+            .border(1.dp, if (selected) accent.copy(alpha = 0.65f) else ArchonColors.SurfaceBorder, RoundedCornerShape(14.dp))
             .clickable(onClick = onClick)
             .padding(10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -545,31 +611,15 @@ private fun BotPortraitCard(preset: BotPreset, selected: Boolean, onClick: () ->
         Image(
             painter = painterResource(botAvatarRes(preset.id)),
             contentDescription = preset.name,
-            modifier = Modifier.size(64.dp).clip(CircleShape)
+            modifier = Modifier.size(62.dp).clip(CircleShape)
         )
-        Text(preset.name, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = ArchonColors.TextPrimary, maxLines = 1)
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(accent.copy(alpha = 0.22f))
-                    .padding(horizontal = 6.dp, vertical = 2.dp)
-            ) {
-                Text(
-                    if (preset.limitStrength) "${preset.elo}" else "NNUE",
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = accent
-                )
-            }
-            Text(preset.playstyleTag, fontSize = 10.sp, color = ArchonColors.TextMuted, maxLines = 1)
-        }
+        Text(preset.name, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = ArchonColors.TextPrimary, maxLines = 1)
         Text(
-            preset.quote,
-            fontSize = 10.sp,
-            color = ArchonColors.TextSecondary,
-            maxLines = 2,
-            lineHeight = 13.sp,
+            "${if (preset.limitStrength) preset.elo else "MAX"} • ${preset.playstyleTag}",
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Medium,
+            color = accent,
+            maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
     }
@@ -581,27 +631,16 @@ private fun EngineSetupCard(st: PlayState, vm: ArchonViewModel) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text("ARCHON NNUE Sparring", style = MaterialTheme.typography.titleMedium)
-                Text(
-                    if (st.customElo >= 2800) "Unchained" else "Elo ${st.customElo}",
-                    fontWeight = FontWeight.ExtraBold,
-                    color = ArchonColors.AccentAmber
-                )
+                Text(if (st.customElo >= 2800) "Unchained" else "Elo ${st.customElo}", fontWeight = FontWeight.SemiBold, color = ArchonColors.Gold)
             }
-            Slider(
-                value = st.customElo.toFloat(),
-                onValueChange = { vm.setCustomBotElo(it.toInt()) },
-                valueRange = 600f..2800f
-            )
+            Slider(value = st.customElo.toFloat(), onValueChange = { vm.setCustomBotElo(it.toInt()) }, valueRange = 500f..2850f)
             SideAndClockSelector(st, vm)
             Text("Starting Opening", style = MaterialTheme.typography.titleSmall)
             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 items(ENGINE_OPENINGS, key = { it.id }) { op ->
                     FilterChip(
                         selected = st.selectedOpeningId == op.id && st.customFenInput.isBlank(),
-                        onClick = {
-                            vm.setCustomFenInput("")
-                            vm.setSelectedOpening(op.id)
-                        },
+                        onClick = { vm.setCustomFenInput(""); vm.setSelectedOpening(op.id) },
                         label = { Text(op.label, fontSize = 12.sp) }
                     )
                 }
@@ -628,21 +667,13 @@ private fun SideAndClockSelector(st: PlayState, vm: ArchonViewModel) {
     Text("Side", style = MaterialTheme.typography.titleSmall)
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         SidePreference.entries.forEach { pref ->
-            FilterChip(
-                selected = st.sidePreference == pref,
-                onClick = { vm.setSidePreference(pref) },
-                label = { Text(pref.label, fontSize = 12.sp) }
-            )
+            FilterChip(selected = st.sidePreference == pref, onClick = { vm.setSidePreference(pref) }, label = { Text(pref.label, fontSize = 12.sp) })
         }
     }
     Text("Time Control", style = MaterialTheme.typography.titleSmall)
     LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         items(TimeControlPreset.entries) { tc ->
-            FilterChip(
-                selected = st.timeControl == tc,
-                onClick = { vm.selectTimeControl(tc) },
-                label = { Text(tc.label, fontSize = 12.sp) }
-            )
+            FilterChip(selected = st.timeControl == tc, onClick = { vm.selectTimeControl(tc) }, label = { Text(tc.label, fontSize = 12.sp) })
         }
     }
 }
@@ -651,7 +682,7 @@ private fun SideAndClockSelector(st: PlayState, vm: ArchonViewModel) {
 private fun PassAndPlaySetupCard(st: PlayState, vm: ArchonViewModel) {
     GlassCard(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Pass & Play Setup (2 Players)", style = MaterialTheme.typography.titleMedium)
+            Text("Pass & Play (2 Players)", style = MaterialTheme.typography.titleMedium)
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = st.whitePlayerName,
@@ -670,33 +701,24 @@ private fun PassAndPlaySetupCard(st: PlayState, vm: ArchonViewModel) {
                     shape = RoundedCornerShape(12.dp)
                 )
             }
-            Text("Board Orientation (toggle anytime)", style = MaterialTheme.typography.titleSmall)
+            Text("Board Orientation", style = MaterialTheme.typography.titleSmall)
             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 items(OrientationMode.entries) { mode ->
-                    FilterChip(
-                        selected = st.orientationMode == mode,
-                        onClick = { vm.setOrientationMode(mode) },
-                        label = { Text(mode.label, fontSize = 12.sp) }
-                    )
+                    FilterChip(selected = st.orientationMode == mode, onClick = { vm.setOrientationMode(mode) }, label = { Text(mode.label, fontSize = 12.sp) })
                 }
             }
             Text(
                 when (st.orientationMode) {
-                    OrientationMode.FACE_TO_FACE -> "Tabletop: Black's pieces, name & clock flip 180° so both players sit opposite."
-                    OrientationMode.AUTO_FLIP -> "Auto-Flip: Board turns 180° smoothly after every move."
-                    OrientationMode.FIXED -> "Fixed: Standard orientation for sitting side-by-side."
+                    OrientationMode.FACE_TO_FACE -> "Tabletop: Black's pieces, name & clock flip 180° for opposite seating."
+                    OrientationMode.AUTO_FLIP -> "Auto-Flip: Board turns smoothly after every move."
+                    OrientationMode.FIXED -> "Fixed: Standard orientation for side-by-side play."
                 },
-                style = MaterialTheme.typography.bodySmall,
-                color = ArchonColors.TextMuted
+                style = MaterialTheme.typography.bodySmall
             )
-            Text("Dual Chess Clocks (with increment)", style = MaterialTheme.typography.titleSmall)
+            Text("Dual Chess Clocks", style = MaterialTheme.typography.titleSmall)
             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 items(TimeControlPreset.entries) { tc ->
-                    FilterChip(
-                        selected = st.timeControl == tc,
-                        onClick = { vm.selectTimeControl(tc) },
-                        label = { Text(tc.label, fontSize = 12.sp) }
-                    )
+                    FilterChip(selected = st.timeControl == tc, onClick = { vm.selectTimeControl(tc) }, label = { Text(tc.label, fontSize = 12.sp) })
                 }
             }
         }

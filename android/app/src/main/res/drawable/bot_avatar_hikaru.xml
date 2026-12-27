@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="96"
+    android:viewportHeight="96">
+    <!-- Hikaru — Calm teal/sky-blue ring, crisp hair, focused eyes, blitz bolt -->
+    <path android:fillColor="#FF38C985" android:pathData="M48,2 A46,46 0 1,1 47.9,2 Z" />
+    <path android:pathData="M48,6 A42,42 0 1,1 47.9,6 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="radial" android:centerX="48" android:centerY="34" android:gradientRadius="46">
+                <item android:offset="0" android:color="#FF182D30" />
+                <item android:offset="1" android:color="#FF0E1316" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Dark crisp collar shirt -->
+    <path android:fillColor="#FF171A21" android:pathData="M18,86 C20,66 32,59 48,59 C64,59 76,66 78,86 Z" />
+    <path android:fillColor="#FF2563EB" android:pathData="M34,62 L48,79 L62,62 L57,59 L48,69 L39,59 Z" />
+    <!-- Neck -->
+    <path android:fillColor="#FFD8AE8D" android:pathData="M42,52 L54,52 L54,62 C50,65 46,65 42,62 Z" />
+    <!-- Face -->
+    <path android:fillColor="#FFEDC4A2" android:pathData="M33,40 C33,27 63,27 63,40 C63,52 56,58 48,58 C40,58 33,52 33,40 Z" />
+    <!-- Swept textured black hair -->
+    <path android:fillColor="#FF111317" android:pathData="M31,38 C30,21 63,18 65,37 C60,29 48,26 36,33 C34,34 32,36 31,38 Z" />
+    <!-- Focused sharp brows & eyes -->
+    <path android:strokeColor="#FF111317" android:strokeWidth="2" android:strokeLineCap="round" android:pathData="M37,39.5 L44.5,40 M51.5,40 L59,39.5" />
+    <path android:fillColor="#FF111317" android:pathData="M41,42.5 A1.9,1.7 0 1,1 40.9,42.5 Z M55,42.5 A1.9,1.7 0 1,1 54.9,42.5 Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M41.7,42.8 A0.6,0.6 0 1,1 41.6,42.8 Z M55.7,42.8 A0.6,0.6 0 1,1 55.6,42.8 Z" />
+    <!-- Cool knowing grin -->
+    <path android:strokeColor="#FF965B43" android:strokeWidth="2" android:strokeLineCap="round" android:fillColor="#00000000" android:pathData="M43,50.8 C47,52.6 51,51.6 53.5,49.8" />
+    <!-- Speed bolt emblem -->
+    <path android:fillColor="#FF38C985" android:pathData="M68,68 L62,76.5 L66.5,76.5 L64.5,83.5 L72,74 L67.5,74 Z" />
+</vector>

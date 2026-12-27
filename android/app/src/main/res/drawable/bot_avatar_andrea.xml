@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="96"
+    android:viewportHeight="96">
+    <!-- Andrea (Botez) — Energetic coral/amber ring, ponytail/waves, headphones, spark badge -->
+    <path android:pathData="M48,2 A46,46 0 1,1 47.9,2 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="8" android:startY="8" android:endX="88" android:endY="88">
+                <item android:offset="0" android:color="#FFFB7185" />
+                <item android:offset="1" android:color="#FFF97316" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M48,6 A42,42 0 1,1 47.9,6 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="radial" android:centerX="48" android:centerY="34" android:gradientRadius="46">
+                <item android:offset="0" android:color="#FF341E22" />
+                <item android:offset="1" android:color="#FF141013" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Hair silhouette -->
+    <path android:fillColor="#FF251A17" android:pathData="M29,43 C27,19 69,19 67,43 L74,70 C65,72 31,72 22,70 Z" />
+    <!-- Casual streetwear hoodie -->
+    <path android:fillColor="#FF334155" android:pathData="M18,86 C21,66 33,59 48,59 C63,59 75,66 78,86 Z" />
+    <path android:fillColor="#FFFB7185" android:pathData="M34,60 L48,73 L62,60 L57,58 L48,66 L39,58 Z" />
+    <!-- Neck -->
+    <path android:fillColor="#FFE5B496" android:pathData="M43,52 L53,52 L53,62 C50,65 46,65 43,62 Z" />
+    <!-- Face -->
+    <path android:fillColor="#FFF6CAAE" android:pathData="M34,40 C34,27 62,27 62,40 C62,52 55,58 48,58 C41,58 34,52 34,40 Z" />
+    <!-- Hair bangs -->
+    <path android:fillColor="#FF3A2820" android:pathData="M32,41 C31,22 63,21 65,41 C58,31 46,29 36,38 Z" />
+    <!-- Sleek gaming headset -->
+    <path android:strokeColor="#FFF97316" android:strokeWidth="3.5" android:fillColor="#00000000" android:pathData="M27,42 C27,21 69,21 69,42" />
+    <path android:fillColor="#FF1F242E" android:pathData="M24,38 C24,34 31,34 31,38 L31,49 C31,53 24,53 24,49 Z M65,38 C65,34 72,34 72,38 L72,49 C72,53 65,53 65,49 Z" />
+    <!-- Mic boom -->
+    <path android:strokeColor="#FFFB7185" android:strokeWidth="1.6" android:strokeLineCap="round" android:fillColor="#00000000" android:pathData="M28,48 Q35,54 44,53" />
+    <!-- Lively eyes & big grin -->
+    <path android:fillColor="#FF1E1B18" android:pathData="M41.5,41 A2.1,2.1 0 1,1 41.4,41 Z M54.5,41 A2.1,2.1 0 1,1 54.4,41 Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M42.2,41.5 A0.7,0.7 0 1,1 42.1,41.5 Z M55.2,41.5 A0.7,0.7 0 1,1 55.1,41.5 Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M42.5,50 L53.5,50 C52.5,54 43.5,54 42.5,50 Z" />
+    <!-- Flame/spark accent -->
+    <path android:fillColor="#FFFBBF24" android:pathData="M67,69 L63,76 L67,76 L65,83 L72,74 L68,74 Z" />
+</vector>

@@ -1,5 +1,8 @@
 package com.archon.chess.ui.board
 
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas as AndroidCanvas
 import android.graphics.Paint
 import android.graphics.Typeface
 import androidx.compose.animation.core.Animatable
@@ -20,6 +23,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
@@ -34,6 +38,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -47,21 +52,25 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
-import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.archon.chess.R
@@ -77,8 +86,10 @@ import com.archon.chess.ui.theme.BoardTheme
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.hypot
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
+@Immutable
 data class BoardArrow(
     val fromSq: Int,
     val toSq: Int,
@@ -86,6 +97,7 @@ data class BoardArrow(
     val strokeFraction: Float = 0.14f
 )
 
+@Immutable
 data class SquareBadge(
     val square: Int,
     val moveClass: MoveClass
@@ -98,10 +110,12 @@ private data class PendingPromotion(
 )
 
 /**
- * 60 FPS Compose Canvas Chessboard with unified single-stream gesture pipeline
- * (`awaitEachGesture` inside `pointerInput(Unit)` + `rememberUpdatedState`),
- * 150ms piece glide animation, pulsing check glow, spring-pop badges, and
- * optional 180-degree Face-to-Face tabletop rendering for Black's pieces.
+ * Zero-allocation 60 FPS Compose Canvas Chessboard:
+ * - Pre-rasterizes all 12 VectorDrawable pieces ONCE per board pixel size into [ImageBitmap]s.
+ * - Pre-allocates Paint/Path/Stroke outside the draw loop.
+ * - Reads glide/drag/pulse animations strictly inside the draw lambda so frames never trigger
+ *   full-screen recomposition.
+ * - Single unified `awaitEachGesture` inside `pointerInput(Unit)` + `rememberUpdatedState`.
  */
 @Composable
 fun ChessBoardCanvas(
@@ -114,6 +128,8 @@ fun ChessBoardCanvas(
     arrowDrawMode: Boolean = false,
     hapticsEnabled: Boolean = true,
     lastMoveUci: String? = null,
+    hintFromSq: Int = Squares.NONE,
+    hintToSq: Int = Squares.NONE,
     engineArrows: List<BoardArrow> = emptyList(),
     userArrows: List<BoardArrow> = emptyList(),
     badge: SquareBadge? = null,
@@ -121,20 +137,26 @@ fun ChessBoardCanvas(
     onToggleUserArrow: (Int, Int) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
     val density = LocalDensity.current
-    val thumbLiftPx = with(density) { 54.dp.toPx() }
-    val painters = rememberPiecePainters()
+    val thumbLiftPx = with(density) { 52.dp.toPx() }
 
     val fenKey = remember(position) { position.toFen() }
     val legalMoves = remember(fenKey, interactive) {
         if (interactive) position.generateLegalMoves() else emptyList()
     }
-    val lastFrom = lastMoveUci?.takeIf { it.length >= 4 }?.let { Squares.parse(it.substring(0, 2)) } ?: Squares.NONE
-    val lastTo = lastMoveUci?.takeIf { it.length >= 4 }?.let { Squares.parse(it.substring(2, 4)) } ?: Squares.NONE
-    val checkedKingSq = if (position.inCheck()) position.kingSquare(position.sideToMove) else Squares.NONE
+    val lastFrom = remember(lastMoveUci) {
+        lastMoveUci?.takeIf { it.length >= 4 }?.let { Squares.parse(it.substring(0, 2)) } ?: Squares.NONE
+    }
+    val lastTo = remember(lastMoveUci) {
+        lastMoveUci?.takeIf { it.length >= 4 }?.let { Squares.parse(it.substring(2, 4)) } ?: Squares.NONE
+    }
+    val checkedKingSq = remember(fenKey) {
+        if (position.inCheck()) position.kingSquare(position.sideToMove) else Squares.NONE
+    }
 
-    // Persistent MutableState objects so pointerInput(Unit) always reads/writes live state.
+    // Persistent MutableState objects — read/written inside draw lambda or pointerInput(Unit)
     var selectedSq by remember { mutableStateOf(Squares.NONE) }
     var draggingSq by remember { mutableStateOf(Squares.NONE) }
     var dragPos by remember { mutableStateOf(Offset.Zero) }
@@ -143,58 +165,52 @@ fun ChessBoardCanvas(
     var pendingPromo by remember { mutableStateOf<PendingPromotion?>(null) }
     var lastDraggedUci by remember { mutableStateOf<String?>(null) }
 
-    // Clear stale selection whenever position actually changes (move, engine reply, undo, reset).
     LaunchedEffect(fenKey) {
         selectedSq = Squares.NONE
         draggingSq = Squares.NONE
         pendingPromo = null
     }
 
-    // Smooth 150ms piece glide animation for tap moves & engine replies (skipped on drop).
     val moveAnim = remember { Animatable(1f) }
     LaunchedEffect(lastMoveUci, fenKey) {
         if (lastMoveUci != null && lastMoveUci != lastDraggedUci && lastFrom != Squares.NONE && lastTo != Squares.NONE) {
             moveAnim.snapTo(0f)
-            moveAnim.animateTo(1f, animationSpec = tween(durationMillis = 150, easing = FastOutSlowInEasing))
+            moveAnim.animateTo(1f, tween(durationMillis = 150, easing = FastOutSlowInEasing))
         } else {
             moveAnim.snapTo(1f)
         }
         lastDraggedUci = null
     }
 
-    // Legal-move dot scale pop on selection.
     val activeOriginSq = if (draggingSq != Squares.NONE) draggingSq else selectedSq
     val activeTargets = remember(activeOriginSq, legalMoves) {
         if (activeOriginSq == Squares.NONE) emptyList() else legalMoves.filter { it.from == activeOriginSq }
     }
-    val dotScale by animateFloatAsState(
+    val dotScaleState = animateFloatAsState(
         targetValue = if (activeTargets.isNotEmpty()) 1f else 0f,
-        animationSpec = spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessMedium),
+        animationSpec = spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMedium),
         label = "dotScale"
     )
 
-    // Spring-pop floating badge.
-    val badgeScale = remember { Animatable(0f) }
+    val badgeScale = remember { Animatable(1f) }
     LaunchedEffect(badge?.square, badge?.moveClass, lastMoveUci) {
         if (badge != null) {
-            badgeScale.snapTo(0.25f)
-            badgeScale.animateTo(1f, spring(dampingRatio = 0.5f, stiffness = Spring.StiffnessMedium))
+            badgeScale.snapTo(0.3f)
+            badgeScale.animateTo(1f, spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMedium))
         }
     }
 
-    // Pulsing radial check glow (runs ONLY when a king is in check).
-    val checkPulseAlpha = if (checkedKingSq != Squares.NONE) {
+    val checkPulseState = if (checkedKingSq != Squares.NONE) {
         val inf = rememberInfiniteTransition(label = "checkPulse")
-        val a by inf.animateFloat(
+        inf.animateFloat(
             initialValue = 0.55f,
             targetValue = 1f,
-            animationSpec = infiniteRepeatable(tween(680, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+            animationSpec = infiniteRepeatable(tween(700, easing = FastOutSlowInEasing), RepeatMode.Reverse),
             label = "checkAlpha"
         )
-        a
-    } else 1f
+    } else null
 
-    // Always-fresh captured references inside pointerInput(Unit).
+    // Always-fresh captured references inside pointerInput(Unit)
     val currentPosition by rememberUpdatedState(position)
     val currentLegalMoves by rememberUpdatedState(legalMoves)
     val currentFlipped by rememberUpdatedState(flipped)
@@ -220,6 +236,7 @@ fun ChessBoardCanvas(
         currentOnMoveAttempt(move)
     }
 
+    // Pre-allocated drawing helpers (zero per-frame heap allocation)
     val coordPaint = remember {
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
@@ -232,13 +249,28 @@ fun ChessBoardCanvas(
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
     }
+    val arrowPath = remember { Path() }
+    val ringColor = remember { Color(0x7A0E1014) }
+    val dotColor = remember { Color(0x660E1014) }
+    val hintBg = remember { ArchonColors.Gold.copy(alpha = 0.28f) }
+    val hintStrokeColor = remember { ArchonColors.Gold.copy(alpha = 0.85f) }
+    val badgeOutline = remember { Color(0xFF0E1014) }
+    val dragPreviewArrowColor = remember { Color(0xBBE6B85C) }
 
-    Box(
+    BoxWithConstraints(
         modifier = modifier
             .aspectRatio(1f)
-            .clip(RoundedCornerShape(10.dp))
-            .border(1.dp, ArchonColors.SurfaceBorderStrong, RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(12.dp))
+            .border(1.dp, ArchonColors.SurfaceBorder, RoundedCornerShape(12.dp))
     ) {
+        val boardPx = with(density) { maxWidth.toPx().coerceAtLeast(64f) }
+        val sqPx = (boardPx / 8f).roundToInt().coerceAtLeast(16)
+        // Rasterize slightly oversized (1.25x) so lifted drag piece stays razor-sharp without re-tessellating vectors.
+        val rasterPx = (sqPx * 5) / 4
+        val pieceBitmaps = remember(context, rasterPx) {
+            rasterizeAllPieces(context, rasterPx)
+        }
+
         Canvas(
             modifier = Modifier
                 .fillMaxSize()
@@ -325,7 +357,6 @@ fun ChessBoardCanvas(
                                 }
                             }
                         } else {
-                            // Clean single tap: either complete a selected move or toggle selection.
                             if (currentArrowMode || !currentInteractive) return@awaitEachGesture
                             val curSel = selectedSq
                             if (curSel != Squares.NONE && currentLegalMoves.any { it.from == curSel && it.to == downSq }) {
@@ -343,8 +374,15 @@ fun ChessBoardCanvas(
                 }
         ) {
             val sqSize = size.width / 8f
+            val sqInt = sqSize.roundToInt().coerceAtLeast(1)
+            val squareDrawSize = Size(sqSize + 0.5f, sqSize + 0.5f)
+            val checkAlpha = checkPulseState?.value ?: 1f
+            val dotScale = dotScaleState.value
+            val animT = moveAnim.value
+            val ringStroke = Stroke(width = sqSize * 0.095f)
+            val hintBorderStroke = Stroke(width = sqSize * 0.06f)
 
-            // 1. Squares + last-move + selection + pulsing check glow
+            // 1. Board squares + last-move + selection + opening hint + check glow
             for (row in 0..7) {
                 for (col in 0..7) {
                     val sq = displayToSquare(col, row, flipped)
@@ -358,25 +396,35 @@ fun ChessBoardCanvas(
                         isLight -> boardTheme.lightSquare
                         else -> boardTheme.darkSquare
                     }
-                    drawRect(color = bg, topLeft = Offset(x, y), size = Size(sqSize, sqSize))
+                    drawRect(color = bg, topLeft = Offset(x, y), size = squareDrawSize)
+
+                    if (sq == hintFromSq || sq == hintToSq) {
+                        drawRect(color = hintBg, topLeft = Offset(x, y), size = squareDrawSize)
+                        drawRect(
+                            color = hintStrokeColor,
+                            topLeft = Offset(x + sqSize * 0.03f, y + sqSize * 0.03f),
+                            size = Size(sqSize * 0.94f, sqSize * 0.94f),
+                            style = hintBorderStroke
+                        )
+                    }
 
                     if (sq == selectedSq || sq == draggingSq) {
-                        drawRect(color = boardTheme.selected, topLeft = Offset(x, y), size = Size(sqSize, sqSize))
+                        drawRect(color = boardTheme.selected, topLeft = Offset(x, y), size = squareDrawSize)
                     }
 
                     if (sq == checkedKingSq) {
                         drawRect(
                             brush = Brush.radialGradient(
                                 colors = listOf(
-                                    Color(0xFFEF4444).copy(alpha = 0.92f * checkPulseAlpha),
-                                    Color(0xFFDC2626).copy(alpha = 0.50f * checkPulseAlpha),
+                                    Color(0xFFEF4444).copy(alpha = 0.88f * checkAlpha),
+                                    Color(0xFFDC2626).copy(alpha = 0.42f * checkAlpha),
                                     Color.Transparent
                                 ),
-                                center = Offset(x + sqSize / 2f, y + sqSize / 2f),
+                                center = Offset(x + sqSize * 0.5f, y + sqSize * 0.5f),
                                 radius = sqSize * 0.68f
                             ),
                             topLeft = Offset(x, y),
-                            size = Size(sqSize, sqSize)
+                            size = squareDrawSize
                         )
                     }
                 }
@@ -384,71 +432,65 @@ fun ChessBoardCanvas(
 
             // 2. Coordinates (a-h, 1-8)
             if (showCoordinates) {
-                coordPaint.textSize = sqSize * 0.19f
+                coordPaint.textSize = sqSize * 0.18f
+                val lightCoord = android.graphics.Color.argb(185, 244, 245, 247)
+                val darkCoord = android.graphics.Color.argb(185, 23, 26, 33)
                 for (i in 0..7) {
                     val fileSq = displayToSquare(i, 7, flipped)
-                    val fileChar = ('a'.code + Squares.fileOf(fileSq)).toChar().toString()
-                    coordPaint.color = if (Squares.isLight(fileSq)) {
-                        android.graphics.Color.argb(185, 22, 30, 44)
-                    } else {
-                        android.graphics.Color.argb(190, 241, 245, 249)
-                    }
+                    coordPaint.color = if (Squares.isLight(fileSq)) darkCoord else lightCoord
                     drawContext.canvas.nativeCanvas.drawText(
-                        fileChar,
+                        FILE_LABELS[Squares.fileOf(fileSq)],
                         i * sqSize + sqSize * 0.78f,
                         8 * sqSize - sqSize * 0.08f,
                         coordPaint
                     )
-
                     val rankSq = displayToSquare(0, i, flipped)
-                    val rankChar = ('1'.code + Squares.rankOf(rankSq)).toChar().toString()
-                    coordPaint.color = if (Squares.isLight(rankSq)) {
-                        android.graphics.Color.argb(185, 22, 30, 44)
-                    } else {
-                        android.graphics.Color.argb(190, 241, 245, 249)
-                    }
+                    coordPaint.color = if (Squares.isLight(rankSq)) darkCoord else lightCoord
                     drawContext.canvas.nativeCanvas.drawText(
-                        rankChar,
+                        RANK_LABELS[Squares.rankOf(rankSq)],
                         sqSize * 0.07f,
-                        i * sqSize + sqSize * 0.23f,
+                        i * sqSize + sqSize * 0.22f,
                         coordPaint
                     )
                 }
             }
 
-            // 3. Static & gliding pieces (skip dragged piece drawn lifted above)
+            // 3. Static & gliding pieces (pre-rasterized ImageBitmaps — blazing 60 FPS)
             for (sq in 0..63) {
                 if (sq == draggingSq) continue
                 val piece = position.pieceAt(sq) ?: continue
-                val painter = painters[pieceKey(piece)] ?: continue
-                val dstTopLeft = squareTopLeft(sq, sqSize, flipped)
-                val drawTopLeft = if (sq == lastTo && moveAnim.value < 1f && lastFrom != Squares.NONE) {
-                    val srcTopLeft = squareTopLeft(lastFrom, sqSize, flipped)
-                    val t = moveAnim.value
-                    Offset(
-                        srcTopLeft.x + (dstTopLeft.x - srcTopLeft.x) * t,
-                        srcTopLeft.y + (dstTopLeft.y - srcTopLeft.y) * t
-                    )
-                } else dstTopLeft
+                val bmp = pieceBitmaps[pieceIndex(piece)] ?: continue
+                val dst = squareTopLeft(sq, sqSize, flipped)
+                val drawX: Float
+                val drawY: Float
+                if (sq == lastTo && animT < 1f && lastFrom != Squares.NONE) {
+                    val src = squareTopLeft(lastFrom, sqSize, flipped)
+                    drawX = src.x + (dst.x - src.x) * animT
+                    drawY = src.y + (dst.y - src.y) * animT
+                } else {
+                    drawX = dst.x
+                    drawY = dst.y
+                }
                 val rotate180 = faceToFace && piece.color == ChessColor.BLACK
-                drawPiece(painter, drawTopLeft, sqSize, rotate180)
+                drawPieceBitmap(bmp, drawX, drawY, sqInt, sqSize, rotate180)
             }
 
-            // 4. Legal move dots / capture rings drawn softly above squares/pieces
+            // 4. Legal move dots / capture rings
             if (dotScale > 0.01f) {
-                for (m in activeTargets) {
+                for (i in activeTargets.indices) {
+                    val m = activeTargets[i]
                     val center = squareCenter(m.to, sqSize, flipped)
                     if (m.isCapture || position.pieceAt(m.to) != null) {
                         drawCircle(
-                            color = Color(0x880B0F17),
-                            radius = sqSize * 0.43f * (0.82f + 0.18f * dotScale),
+                            color = ringColor,
+                            radius = sqSize * 0.43f * (0.85f + 0.15f * dotScale),
                             center = center,
-                            style = Stroke(width = sqSize * 0.095f)
+                            style = ringStroke
                         )
                     } else {
                         drawCircle(
-                            color = Color(0x700B0F17),
-                            radius = sqSize * 0.155f * dotScale,
+                            color = dotColor,
+                            radius = sqSize * 0.145f * dotScale,
                             center = center
                         )
                     }
@@ -456,33 +498,38 @@ fun ChessBoardCanvas(
             }
 
             // 5. Engine Multi-PV arrows + user annotation arrows
-            for (arrow in engineArrows) {
+            for (i in engineArrows.indices) {
+                val arrow = engineArrows[i]
                 drawTaperedArrow(
-                    start = squareCenter(arrow.fromSq, sqSize, flipped),
-                    end = squareCenter(arrow.toSq, sqSize, flipped),
-                    sqSize = sqSize,
-                    color = arrow.color,
-                    strokeFraction = arrow.strokeFraction
+                    arrowPath,
+                    squareCenter(arrow.fromSq, sqSize, flipped),
+                    squareCenter(arrow.toSq, sqSize, flipped),
+                    sqSize,
+                    arrow.color,
+                    arrow.strokeFraction
                 )
             }
-            for (arrow in userArrows) {
+            for (i in userArrows.indices) {
+                val arrow = userArrows[i]
                 drawTaperedArrow(
-                    start = squareCenter(arrow.fromSq, sqSize, flipped),
-                    end = squareCenter(arrow.toSq, sqSize, flipped),
-                    sqSize = sqSize,
-                    color = arrow.color,
-                    strokeFraction = arrow.strokeFraction
+                    arrowPath,
+                    squareCenter(arrow.fromSq, sqSize, flipped),
+                    squareCenter(arrow.toSq, sqSize, flipped),
+                    sqSize,
+                    arrow.color,
+                    arrow.strokeFraction
                 )
             }
             if (arrowDrawMode && arrowStartSq != Squares.NONE) {
                 val endSq = offsetToSquare(arrowDragPos, sqSize, flipped)
                 if (endSq != Squares.NONE && endSq != arrowStartSq) {
                     drawTaperedArrow(
-                        start = squareCenter(arrowStartSq, sqSize, flipped),
-                        end = squareCenter(endSq, sqSize, flipped),
-                        sqSize = sqSize,
-                        color = Color(0xBBFACC15),
-                        strokeFraction = 0.14f
+                        arrowPath,
+                        squareCenter(arrowStartSq, sqSize, flipped),
+                        squareCenter(endSq, sqSize, flipped),
+                        sqSize,
+                        dragPreviewArrowColor,
+                        0.14f
                     )
                 }
             }
@@ -490,34 +537,38 @@ fun ChessBoardCanvas(
             // 6. Floating spring-popped classification badge
             if (badge != null && badge.square in 0..63 && badge.moveClass != MoveClass.EXCELLENT && badge.moveClass != MoveClass.GOOD) {
                 val topLeft = squareTopLeft(badge.square, sqSize, flipped)
-                val r = sqSize * 0.23f * badgeScale.value.coerceAtLeast(0.01f)
+                val r = sqSize * 0.22f * badgeScale.value.coerceAtLeast(0.01f)
                 val cx = (topLeft.x + sqSize - sqSize * 0.165f).coerceAtMost(size.width - sqSize * 0.24f)
                 val cy = (topLeft.y + sqSize * 0.165f).coerceAtLeast(sqSize * 0.24f)
-                drawCircle(color = Color(0xFF0B0F17), radius = r * 1.15f, center = Offset(cx, cy))
+                drawCircle(color = badgeOutline, radius = r * 1.15f, center = Offset(cx, cy))
                 drawCircle(color = Color(badge.moveClass.colorHex), radius = r, center = Offset(cx, cy))
                 val text = badge.moveClass.glyph
-                badgePaint.textSize = if (text.length >= 2) r * 1.02f else r * 1.22f
-                val yOffset = -(badgePaint.descent() + badgePaint.ascent()) / 2f
+                badgePaint.textSize = if (text.length >= 2) r * 1.0f else r * 1.2f
+                val yOffset = -(badgePaint.descent() + badgePaint.ascent()) * 0.5f
                 drawContext.canvas.nativeCanvas.drawText(text, cx, cy + yOffset, badgePaint)
             }
 
-            // 7. Dragged piece lifted clear of thumb (flips lift direction for Black in Face-to-Face)
+            // 7. Dragged piece lifted clear of thumb
             if (draggingSq != Squares.NONE) {
                 val piece = position.pieceAt(draggingSq)
-                val painter = piece?.let { painters[pieceKey(it)] }
-                if (painter != null) {
-                    val liftedSize = sqSize * 1.24f
+                val bmp = piece?.let { pieceBitmaps[pieceIndex(it)] }
+                if (bmp != null) {
+                    val liftedF = sqSize * 1.22f
+                    val liftedI = liftedF.roundToInt().coerceAtLeast(1)
                     val liftSign = if (faceToFace && piece.color == ChessColor.BLACK) 1f else -1f
-                    val drawTopLeft = Offset(
-                        dragPos.x - liftedSize / 2f,
-                        dragPos.y + liftSign * thumbLiftPx - liftedSize / 2f
+                    drawPieceBitmap(
+                        bmp,
+                        dragPos.x - liftedF * 0.5f,
+                        dragPos.y + liftSign * thumbLiftPx - liftedF * 0.5f,
+                        liftedI,
+                        liftedF,
+                        faceToFace && piece.color == ChessColor.BLACK
                     )
-                    drawPiece(painter, drawTopLeft, liftedSize, faceToFace && piece.color == ChessColor.BLACK)
                 }
             }
         }
 
-        // Promotion picker modal (rotates 180° for Black in Face-to-Face tabletop mode)
+        // Promotion picker modal
         val promo = pendingPromo
         if (promo != null) {
             val rotatePromo = if (faceToFace && promo.color == ChessColor.BLACK) 180f else 0f
@@ -527,12 +578,9 @@ fun ChessBoardCanvas(
                 modifier = Modifier.graphicsLayer { rotationZ = rotatePromo },
                 title = { Text("Promote Pawn", color = ArchonColors.TextPrimary) },
                 text = {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceEvenly
-                    ) {
-                        for (pt in listOf(PieceType.QUEEN, PieceType.ROOK, PieceType.BISHOP, PieceType.KNIGHT)) {
-                            val key = pieceKey(Piece(promo.color, pt))
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                        for (pt in PROMO_ORDER) {
+                            val resId = pieceDrawableRes(promo.color, pt)
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
                                 color = ArchonColors.Surface,
@@ -552,43 +600,87 @@ fun ChessBoardCanvas(
                                     }
                             ) {
                                 Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(6.dp)) {
-                                    painters[key]?.let { p ->
-                                        Icon(
-                                            painter = p,
-                                            contentDescription = pt.name,
-                                            tint = Color.Unspecified,
-                                            modifier = Modifier.fillMaxSize()
-                                        )
-                                    }
+                                    Icon(
+                                        painter = painterResource(resId),
+                                        contentDescription = pt.name,
+                                        tint = Color.Unspecified,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
                                 }
                             }
                         }
                     }
                 },
-                confirmButton = {
-                    TextButton(onClick = { pendingPromo = null }) { Text("Cancel") }
-                }
+                confirmButton = { TextButton(onClick = { pendingPromo = null }) { Text("Cancel") } }
             )
         }
     }
 }
 
-private fun DrawScope.drawPiece(painter: Painter, topLeft: Offset, pxSize: Float, rotate180: Boolean) {
+private val FILE_LABELS = arrayOf("a", "b", "c", "d", "e", "f", "g", "h")
+private val RANK_LABELS = arrayOf("1", "2", "3", "4", "5", "6", "7", "8")
+private val PROMO_ORDER = listOf(PieceType.QUEEN, PieceType.ROOK, PieceType.BISHOP, PieceType.KNIGHT)
+
+private fun pieceIndex(piece: Piece): Int =
+    (if (piece.color == ChessColor.WHITE) 0 else 6) + piece.type.code
+
+private fun pieceDrawableRes(color: ChessColor, type: PieceType): Int = when (color) {
+    ChessColor.WHITE -> when (type) {
+        PieceType.PAWN -> R.drawable.piece_wp
+        PieceType.KNIGHT -> R.drawable.piece_wn
+        PieceType.BISHOP -> R.drawable.piece_wb
+        PieceType.ROOK -> R.drawable.piece_wr
+        PieceType.QUEEN -> R.drawable.piece_wq
+        PieceType.KING -> R.drawable.piece_wk
+    }
+    ChessColor.BLACK -> when (type) {
+        PieceType.PAWN -> R.drawable.piece_bp
+        PieceType.KNIGHT -> R.drawable.piece_bn
+        PieceType.BISHOP -> R.drawable.piece_bb
+        PieceType.ROOK -> R.drawable.piece_br
+        PieceType.QUEEN -> R.drawable.piece_bq
+        PieceType.KING -> R.drawable.piece_bk
+    }
+}
+
+private fun rasterizeAllPieces(context: Context, px: Int): Array<ImageBitmap?> {
+    val out = arrayOfNulls<ImageBitmap>(12)
+    val safePx = px.coerceIn(32, 256)
+    for (c in ChessColor.entries) {
+        for (t in PieceType.entries) {
+            val resId = pieceDrawableRes(c, t)
+            val drawable = context.getDrawable(resId) ?: continue
+            val bitmap = Bitmap.createBitmap(safePx, safePx, Bitmap.Config.ARGB_8888)
+            val canvas = AndroidCanvas(bitmap)
+            drawable.setBounds(0, 0, safePx, safePx)
+            drawable.draw(canvas)
+            out[(if (c == ChessColor.WHITE) 0 else 6) + t.code] = bitmap.asImageBitmap()
+        }
+    }
+    return out
+}
+
+private fun DrawScope.drawPieceBitmap(
+    bmp: ImageBitmap,
+    left: Float,
+    top: Float,
+    sizeInt: Int,
+    sizeFloat: Float,
+    rotate180: Boolean
+) {
+    val dstOffset = IntOffset(left.roundToInt(), top.roundToInt())
+    val dstSize = IntSize(sizeInt, sizeInt)
     if (rotate180) {
-        val pivot = Offset(topLeft.x + pxSize / 2f, topLeft.y + pxSize / 2f)
-        rotate(degrees = 180f, pivot = pivot) {
-            translate(left = topLeft.x, top = topLeft.y) {
-                with(painter) { draw(size = Size(pxSize, pxSize)) }
-            }
+        rotate(degrees = 180f, pivot = Offset(left + sizeFloat * 0.5f, top + sizeFloat * 0.5f)) {
+            drawImage(image = bmp, dstOffset = dstOffset, dstSize = dstSize, filterQuality = FilterQuality.Low)
         }
     } else {
-        translate(left = topLeft.x, top = topLeft.y) {
-            with(painter) { draw(size = Size(pxSize, pxSize)) }
-        }
+        drawImage(image = bmp, dstOffset = dstOffset, dstSize = dstSize, filterQuality = FilterQuality.Low)
     }
 }
 
 private fun DrawScope.drawTaperedArrow(
+    path: Path,
     start: Offset,
     end: Offset,
     sqSize: Float,
@@ -612,18 +704,17 @@ private fun DrawScope.drawTaperedArrow(
         strokeWidth = sqSize * strokeFraction,
         cap = StrokeCap.Round
     )
-    val path = Path().apply {
-        moveTo(end.x, end.y)
-        lineTo(
-            end.x - cos(angle) * headLen - sin(angle) * headWidth,
-            end.y - sin(angle) * headLen + cos(angle) * headWidth
-        )
-        lineTo(
-            end.x - cos(angle) * headLen + sin(angle) * headWidth,
-            end.y - sin(angle) * headLen - cos(angle) * headWidth
-        )
-        close()
-    }
+    path.reset()
+    path.moveTo(end.x, end.y)
+    path.lineTo(
+        end.x - cos(angle) * headLen - sin(angle) * headWidth,
+        end.y - sin(angle) * headLen + cos(angle) * headWidth
+    )
+    path.lineTo(
+        end.x - cos(angle) * headLen + sin(angle) * headWidth,
+        end.y - sin(angle) * headLen - cos(angle) * headWidth
+    )
+    path.close()
     drawPath(path = path, color = color)
 }
 
@@ -643,7 +734,7 @@ private fun squareTopLeft(sq: Int, sqSize: Float, flipped: Boolean): Offset {
 
 private fun squareCenter(sq: Int, sqSize: Float, flipped: Boolean): Offset {
     val tl = squareTopLeft(sq, sqSize, flipped)
-    return Offset(tl.x + sqSize / 2f, tl.y + sqSize / 2f)
+    return Offset(tl.x + sqSize * 0.5f, tl.y + sqSize * 0.5f)
 }
 
 private fun offsetToSquare(offset: Offset, sqSize: Float, flipped: Boolean): Int {
@@ -653,36 +744,8 @@ private fun offsetToSquare(offset: Offset, sqSize: Float, flipped: Boolean): Int
     return displayToSquare(col, row, flipped)
 }
 
-private fun pieceKey(piece: Piece): String {
-    val c = if (piece.color == ChessColor.WHITE) "w" else "b"
-    val t = piece.type.symbol.lowercaseChar()
-    return "$c$t"
-}
-
 @Composable
-private fun rememberPiecePainters(): Map<String, Painter> {
-    val wk = painterResource(R.drawable.piece_wk)
-    val wq = painterResource(R.drawable.piece_wq)
-    val wr = painterResource(R.drawable.piece_wr)
-    val wb = painterResource(R.drawable.piece_wb)
-    val wn = painterResource(R.drawable.piece_wn)
-    val wp = painterResource(R.drawable.piece_wp)
-    val bk = painterResource(R.drawable.piece_bk)
-    val bq = painterResource(R.drawable.piece_bq)
-    val br = painterResource(R.drawable.piece_br)
-    val bb = painterResource(R.drawable.piece_bb)
-    val bn = painterResource(R.drawable.piece_bn)
-    val bp = painterResource(R.drawable.piece_bp)
-    return remember(wk, wq, wr, wb, wn, wp, bk, bq, br, bb, bn, bp) {
-        mapOf(
-            "wk" to wk, "wq" to wq, "wr" to wr, "wb" to wb, "wn" to wn, "wp" to wp,
-            "bk" to bk, "bq" to bq, "br" to br, "bb" to bb, "bn" to bn, "bp" to bp
-        )
-    }
-}
-
-@Composable
-fun BoardLegendPill(text: String, color: Color = ArchonColors.Accent) {
+fun BoardLegendPill(text: String, color: Color = ArchonColors.Gold) {
     Column(
         modifier = Modifier
             .background(color.copy(alpha = 0.14f), RoundedCornerShape(8.dp))

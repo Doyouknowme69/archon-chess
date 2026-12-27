@@ -66,6 +66,7 @@ import com.archon.chess.analysis.MoveClass
 import com.archon.chess.engine.ChessPosition
 import com.archon.chess.engine.EvalScore
 import com.archon.chess.engine.Squares
+import com.archon.chess.ui.AppTab
 import com.archon.chess.ui.ArchonViewModel
 import com.archon.chess.ui.board.BoardArrow
 import com.archon.chess.ui.board.ChessBoardCanvas
@@ -113,11 +114,17 @@ fun GameReviewScreen(vm: ArchonViewModel) {
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Back to Active Review", style = MaterialTheme.typography.titleSmall, color = ArchonColors.AccentEmerald)
+                    Text("Back to Active Review", style = MaterialTheme.typography.titleSmall, color = ArchonColors.Emerald)
                     IconButton(onClick = { vm.toggleReviewImport(false) }) {
                         Icon(Icons.Rounded.Close, "Close Import", tint = ArchonColors.TextPrimary)
                     }
                 }
+            }
+            OutlinedButton(
+                onClick = { vm.selectTab(AppTab.BRAIN) },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)
+            ) {
+                Text("Auto-Learn Lichess / Chess.com Mistakes in Brain", fontSize = 12.sp)
             }
             PasteImportPanel(vm = vm, modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp))
             return@Column

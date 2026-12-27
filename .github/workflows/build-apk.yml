@@ -27,7 +27,7 @@ jobs:
           python3 "trainer/parity_check.py" --nnue "android/app/src/main/assets/archon-default.nnue" --cli "engine/build-ci/archon-cli"
 
   build-apk:
-    name: Build arm64-v8a Android APK
+    name: Build arm64-v8a Release APK
     runs-on: ubuntu-latest
     needs: engine-checks
     steps:
@@ -62,15 +62,11 @@ jobs:
             "$SDKMANAGER" "${MISSING[@]}"
           fi
 
-      - name: Run Milestone 4 JUnit tests
+      - name: Run Unit Tests
         working-directory: android
         run: gradle testDebugUnitTest --stacktrace
 
-      - name: Assemble debug-signed arm64-v8a APK
-        working-directory: android
-        run: gradle assembleDebug --stacktrace
-
-      - name: Assemble release APK when keystore secrets are configured
+      - name: Assemble Release-Optimized arm64-v8a APK
         working-directory: android
         env:
           ARCHON_KEYSTORE_BASE64: ${{ secrets.ARCHON_KEYSTORE_BASE64 }}
@@ -84,16 +80,13 @@ jobs:
             trap 'rm -f "$KEYSTORE_FILE"' EXIT
             ARCHON_KEYSTORE_PATH="$KEYSTORE_FILE" gradle assembleRelease --stacktrace
           else
-            echo "No release keystore secrets set; keeping debug-signed ArchonChess-arm64.apk."
+            echo "No release keystore secrets set; assembling R8-optimized release APK with debug signature."
+            gradle assembleRelease --stacktrace
           fi
 
       - name: Stage ArchonChess-arm64.apk
         run: |
-          if [ -f "android/app/build/outputs/apk/release/app-release.apk" ]; then
-            cp "android/app/build/outputs/apk/release/app-release.apk" "ArchonChess-arm64.apk"
-          else
-            cp "android/app/build/outputs/apk/debug/app-debug.apk" "ArchonChess-arm64.apk"
-          fi
+          cp "android/app/build/outputs/apk/release/app-release.apk" "ArchonChess-arm64.apk"
           ls -lh "ArchonChess-arm64.apk"
 
       - name: Upload ArchonChess-arm64.apk

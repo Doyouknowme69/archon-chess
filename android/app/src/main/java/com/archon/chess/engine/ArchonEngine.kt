@@ -1,5 +1,6 @@
 package com.archon.chess.engine
 
+import androidx.compose.runtime.Immutable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -8,6 +9,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
+@Immutable
 data class EngineLine(
     val multipv: Int,
     val depth: Int,
@@ -21,6 +23,7 @@ data class EngineLine(
     val firstMoveUci: String? get() = pvUci.firstOrNull()
 }
 
+@Immutable
 data class EngineSearchResult(
     val bestMoveUci: String,
     val lines: List<EngineLine>
@@ -181,6 +184,8 @@ class ArchonEngine : AnalysisEngine, AutoCloseable {
         searchMutex.withLock {
             _isSearching.value = true
             val latestByPv = LinkedHashMap<Int, EngineLine>()
+            var lastEmitMs = 0L
+            val emitIntervalMs = 80L // ~12 Hz cap so 250k+ NPS search never floods Compose
             val listener = object : NativeEngine.SearchInfoListener {
                 override fun onSearchInfo(
                     multipv: Int,
@@ -206,11 +211,20 @@ class ArchonEngine : AnalysisEngine, AutoCloseable {
                         nps = nps,
                         pvUci = pvUci.split(' ').filter { it.isNotBlank() }
                     )
-                    synchronized(latestByPv) {
+                    val now = android.os.SystemClock.elapsedRealtime()
+                    val shouldEmit = synchronized(latestByPv) {
                         latestByPv[multipv] = line
-                        _liveLines.value = latestByPv.values.sortedBy { it.multipv }
+                        if (lastEmitMs == 0L || (now - lastEmitMs) >= emitIntervalMs) {
+                            lastEmitMs = now
+                            _liveLines.value = latestByPv.values.sortedBy { it.multipv }
+                            true
+                        } else {
+                            false
+                        }
                     }
-                    onLiveLine?.invoke(line)
+                    if (shouldEmit) {
+                        onLiveLine?.invoke(line)
+                    }
                 }
             }
             try {
@@ -226,6 +240,7 @@ class ArchonEngine : AnalysisEngine, AutoCloseable {
                 val sorted = synchronized(latestByPv) {
                     latestByPv.values.sortedBy { it.multipv }
                 }
+                _liveLines.value = sorted
                 EngineSearchResult(bestMove, sorted)
             } finally {
                 _isSearching.value = false

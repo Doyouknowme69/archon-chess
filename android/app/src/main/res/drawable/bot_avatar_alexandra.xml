@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="96"
+    android:viewportHeight="96">
+    <!-- Alexandra (Botez) — Warm rose-gold ring, sleek dark waves, emerald blouse, queen pin -->
+    <path android:pathData="M48,2 A46,46 0 1,1 47.9,2 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="10" android:startY="10" android:endX="86" android:endY="86">
+                <item android:offset="0" android:color="#FFF472B6" />
+                <item android:offset="1" android:color="#FFE6B85C" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M48,6 A42,42 0 1,1 47.9,6 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="radial" android:centerX="48" android:centerY="34" android:gradientRadius="46">
+                <item android:offset="0" android:color="#FF2E1E2B" />
+                <item android:offset="1" android:color="#FF121016" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Long brunette hair -->
+    <path android:fillColor="#FF2A1B16" android:pathData="M28,44 C26,18 70,18 68,44 L73,74 C63,76 33,76 23,74 Z" />
+    <!-- Blazer -->
+    <path android:fillColor="#FF1F2937" android:pathData="M18,86 C21,66 33,59 48,59 C63,59 75,66 78,86 Z" />
+    <path android:fillColor="#FFEC4899" android:pathData="M38,60 L48,76 L58,60 L54,58 L48,68 L42,58 Z" />
+    <!-- Neck -->
+    <path android:fillColor="#FFE5B293" android:pathData="M43,52 L53,52 L53,62 C50,65 46,65 43,62 Z" />
+    <!-- Face -->
+    <path android:fillColor="#FFF5C8AC" android:pathData="M34,40 C34,27 62,27 62,40 C62,52 55,58 48,58 C41,58 34,52 34,40 Z" />
+    <!-- Parted hair top -->
+    <path android:fillColor="#FF3B251D" android:pathData="M32,42 C31,22 63,20 65,41 C59,31 50,27 42,31 C37,33 34,37 32,42 Z" />
+    <!-- Eyes & confident brows -->
+    <path android:strokeColor="#FF2A1B16" android:strokeWidth="1.7" android:strokeLineCap="round" android:pathData="M37.5,39 L44,38.2 M52,38.2 L58.5,39" />
+    <path android:fillColor="#FF271B17" android:pathData="M41.5,41.8 A2,2 0 1,1 41.4,41.8 Z M54.5,41.8 A2,2 0 1,1 54.4,41.8 Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M42.2,42.3 A0.7,0.7 0 1,1 42.1,42.3 Z M55.2,42.3 A0.7,0.7 0 1,1 55.1,42.3 Z" />
+    <!-- Bright smile -->
+    <path android:strokeColor="#FFBE185D" android:strokeWidth="2" android:strokeLineCap="round" android:fillColor="#00000000" android:pathData="M43,50.5 C46.5,53.5 50,53.5 53,50.5" />
+    <!-- Tiny gold queen crown pin -->
+    <path android:fillColor="#FFE6B85C" android:pathData="M62,79 L72,79 L73,72 L69,75 L67,70 L65,75 L61,72 Z" />
+</vector>

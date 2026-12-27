@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="96"
+    android:viewportHeight="96">
+    <!-- Levy (Gotham) — Bold amber/crimson ring, glasses, studio jacket, tiny rook pin -->
+    <path android:fillColor="#FFF59E0B" android:pathData="M48,2 A46,46 0 1,1 47.9,2 Z" />
+    <path android:pathData="M48,6 A42,42 0 1,1 47.9,6 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="radial" android:centerX="48" android:centerY="34" android:gradientRadius="46">
+                <item android:offset="0" android:color="#FF2F2318" />
+                <item android:offset="1" android:color="#FF121014" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Studio bomber jacket -->
+    <path android:fillColor="#FF1F242E" android:pathData="M18,86 C20,66 32,59 48,59 C64,59 76,66 78,86 Z" />
+    <path android:fillColor="#FFD97706" android:pathData="M37,61 L48,79 L59,61 L55,59 L48,70 L41,59 Z" />
+    <!-- Neck -->
+    <path android:fillColor="#FFE0AD8A" android:pathData="M42,52 L54,52 L54,62 C50,65 46,65 42,62 Z" />
+    <!-- Face -->
+    <path android:fillColor="#FFF2C4A4" android:pathData="M34,40 C34,27 62,27 62,40 C62,52 55,58 48,58 C41,58 34,52 34,40 Z" />
+    <!-- Neat swept dark hair -->
+    <path android:fillColor="#FF231D1A" android:pathData="M32,39 C31,22 61,19 64,36 C60,30 48,26 36,34 C34,35 33,37 32,39 Z" />
+    <!-- Subtle stubble -->
+    <path android:fillColor="#2A2B211B" android:pathData="M37,48 C39,57 57,57 59,48 C56,54 40,54 37,48 Z" />
+    <!-- Signature thick dark frames -->
+    <path android:strokeColor="#FF171A21" android:strokeWidth="2.6" android:fillColor="#22FFFFFF" android:pathData="M34,39 L46,39 L45,45.5 L35,45.5 Z" />
+    <path android:strokeColor="#FF171A21" android:strokeWidth="2.6" android:fillColor="#22FFFFFF" android:pathData="M50,39 L62,39 L61,45.5 L51,45.5 Z" />
+    <path android:strokeColor="#FF171A21" android:strokeWidth="2.2" android:pathData="M46,41.5 L50,41.5" />
+    <path android:fillColor="#FF171A21" android:pathData="M40.5,42 A1.8,1.8 0 1,1 40.4,42 Z M55.5,42 A1.8,1.8 0 1,1 55.4,42 Z" />
+    <!-- Expressive grin -->
+    <path android:fillColor="#FFFFFFFF" android:pathData="M42,50.5 L54,50.5 C53,54 43,54 42,50.5 Z" />
+    <!-- Gold rook badge -->
+    <path android:fillColor="#FFE6B85C" android:pathData="M62,71 L64,71 L64,73 L66,73 L66,71 L68,71 L68,73 L70,73 L70,71 L72,71 L72,76 L70,77 L70,82 L72,83 L62,83 L64,82 L64,77 L62,76 Z" />
+</vector>

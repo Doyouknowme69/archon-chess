@@ -1,6 +1,8 @@
 package com.archon.chess.ui.navigation
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -18,7 +20,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Assessment
 import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.SmartToy
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Icon
@@ -43,8 +45,11 @@ import com.archon.chess.ui.screens.AnalysisScreen
 import com.archon.chess.ui.screens.BrainSettingsScreen
 import com.archon.chess.ui.screens.GameReviewScreen
 import com.archon.chess.ui.screens.HomeScreen
+import com.archon.chess.ui.screens.OpeningCoursesScreen
 import com.archon.chess.ui.screens.PlayBotsScreen
 import com.archon.chess.ui.theme.ArchonColors
+
+private val BOTTOM_TABS = listOf(AppTab.HOME, AppTab.PLAY, AppTab.OPENINGS, AppTab.REVIEW, AppTab.BRAIN)
 
 @Composable
 fun ArchonScaffold(vm: ArchonViewModel) {
@@ -67,23 +72,25 @@ fun ArchonScaffold(vm: ArchonViewModel) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(ArchonColors.SurfaceBorder))
                 NavigationBar(containerColor = ArchonColors.Surface, tonalElevation = 0.dp) {
-                    AppTab.entries.forEach { tab ->
+                    BOTTOM_TABS.forEach { tab ->
                         val icon = when (tab) {
                             AppTab.HOME -> Icons.Rounded.Home
                             AppTab.PLAY -> Icons.Rounded.SmartToy
+                            AppTab.OPENINGS -> Icons.Rounded.MenuBook
                             AppTab.REVIEW -> Icons.Rounded.Assessment
-                            AppTab.ANALYZE -> Icons.Rounded.Search
                             AppTab.BRAIN -> Icons.Rounded.Tune
+                            AppTab.ANALYZE -> Icons.Rounded.Home
                         }
+                        val isSelected = selectedTab == tab || (selectedTab == AppTab.ANALYZE && tab == AppTab.HOME)
                         NavigationBarItem(
-                            selected = selectedTab == tab,
+                            selected = isSelected,
                             onClick = { vm.selectTab(tab) },
                             icon = { Icon(icon, contentDescription = tab.label) },
                             label = { Text(tab.label, fontSize = 11.sp, maxLines = 1) },
                             colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = ArchonColors.AccentEmerald,
-                                selectedTextColor = ArchonColors.AccentEmerald,
-                                indicatorColor = ArchonColors.AccentEmerald.copy(alpha = 0.14f),
+                                selectedIconColor = ArchonColors.Gold,
+                                selectedTextColor = ArchonColors.Gold,
+                                indicatorColor = ArchonColors.Gold.copy(alpha = 0.14f),
                                 unselectedIconColor = ArchonColors.TextMuted,
                                 unselectedTextColor = ArchonColors.TextMuted
                             )
@@ -97,17 +104,19 @@ fun ArchonScaffold(vm: ArchonViewModel) {
             AnimatedContent(
                 targetState = selectedTab,
                 transitionSpec = {
-                    (fadeIn(tween(180)) + slideInVertically(tween(180)) { it / 48 })
-                        .togetherWith(fadeOut(tween(120)))
+                    (fadeIn(spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)) +
+                        slideInVertically(spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)) { it / 16 })
+                        .togetherWith(fadeOut(tween(110)))
                 },
-                label = "tabTransition"
+                label = "editorialTabSwitch"
             ) { tab ->
                 when (tab) {
                     AppTab.HOME -> HomeScreen(vm)
                     AppTab.PLAY -> PlayBotsScreen(vm)
+                    AppTab.OPENINGS -> OpeningCoursesScreen(vm)
                     AppTab.REVIEW -> GameReviewScreen(vm)
-                    AppTab.ANALYZE -> AnalysisScreen(vm)
                     AppTab.BRAIN -> BrainSettingsScreen(vm)
+                    AppTab.ANALYZE -> AnalysisScreen(vm)
                 }
             }
         }

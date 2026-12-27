@@ -20,6 +20,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.Book
 import androidx.compose.material.icons.rounded.ContentCopy
@@ -56,6 +57,7 @@ import com.archon.chess.analysis.ExpectedPoints
 import com.archon.chess.engine.Color as ChessColor
 import com.archon.chess.engine.EvalScore
 import com.archon.chess.engine.Squares
+import com.archon.chess.ui.AppTab
 import com.archon.chess.ui.ArchonViewModel
 import com.archon.chess.ui.board.BoardArrow
 import com.archon.chess.ui.board.ChessBoardCanvas
@@ -95,12 +97,15 @@ fun AnalysisScreen(vm: ArchonViewModel) {
             .padding(horizontal = 10.dp, vertical = 6.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        // Opening + Syzygy header
+        // Opening + Syzygy header with back button to Home
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
+            IconButton(onClick = { vm.selectTab(AppTab.HOME) }) {
+                Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = ArchonColors.TextPrimary)
+            }
             Column(modifier = Modifier.weight(1f)) {
                 val title = if (st.openingEco.isNotBlank()) "${st.openingEco} • ${st.openingName}" else st.openingName
                 Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -110,8 +115,8 @@ fun AnalysisScreen(vm: ArchonViewModel) {
                 Text(
                     "d${topLine.depth} • ${"%,d".format(topLine.nps)} NPS",
                     fontSize = 11.sp,
-                    color = ArchonColors.Accent,
-                    fontWeight = FontWeight.SemiBold
+                    color = ArchonColors.Gold,
+                    fontWeight = FontWeight.Medium
                 )
             }
         }

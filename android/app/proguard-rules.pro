@@ -1,5 +1,6 @@
 # Preserve JNI entry points and native method signatures for libarchon.so
 -keep class com.archon.chess.engine.NativeEngine {
+    public <init>();
     native <methods>;
     public static ** isLibraryLoaded;
     public static ** Companion;
@@ -15,9 +16,15 @@
     public void onSearchInfo(int, int, int, int, boolean, int, int, int, int, long, long, java.lang.String);
 }
 
--keepclassmembers class * implements com.archon.chess.engine.NativeEngine$SearchInfoListener {
+-keep class * implements com.archon.chess.engine.NativeEngine$SearchInfoListener {
     public void onSearchInfo(int, int, int, int, boolean, int, int, int, int, long, long, java.lang.String);
 }
 
-# Keep line numbers for cleaner crash diagnostics
--keepattributes SourceFile,LineNumberTable
+# Keep Kotlin engine/analysis data models and generic metadata intact under R8 fullMode
+-keep class com.archon.chess.engine.EngineLine { *; }
+-keep class com.archon.chess.engine.EvalScore { *; }
+-keep class com.archon.chess.engine.Wdl { *; }
+-keep class com.archon.chess.engine.EngineSearchResult { *; }
+
+# Keep attributes for clean coroutine metadata and stack traces
+-keepattributes Signature,InnerClasses,EnclosingMethod,SourceFile,LineNumberTable

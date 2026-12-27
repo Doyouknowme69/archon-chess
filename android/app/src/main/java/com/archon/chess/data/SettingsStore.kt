@@ -15,8 +15,12 @@ data class UserSettings(
     val useExp: Boolean = true,
     val customNnuePath: String = "",
     val syzygyPath: String = "",
-    val botElo: Int = 1200,
-    val liveCoachEnabled: Boolean = true
+    val botElo: Int = 1300,
+    val liveCoachEnabled: Boolean = true,
+    val syncPlatform: String = "LICHESS",
+    val syncUsername: String = "",
+    val syncGameCount: Int = 10,
+    val masteredLineIds: Set<String> = emptySet()
 )
 
 class SettingsStore(context: Context) {
@@ -26,6 +30,7 @@ class SettingsStore(context: Context) {
     fun load(): UserSettings {
         val themeName = prefs.getString("board_theme", BoardTheme.OBSIDIAN.name) ?: BoardTheme.OBSIDIAN.name
         val theme = BoardTheme.entries.firstOrNull { it.name == themeName } ?: BoardTheme.OBSIDIAN
+        val mastered = prefs.getStringSet("mastered_lines", emptySet())?.toSet() ?: emptySet()
         return UserSettings(
             threads = prefs.getInt("threads", 2).coerceIn(1, 4),
             hashMb = prefs.getInt("hash_mb", 32).coerceIn(16, 256),
@@ -37,8 +42,12 @@ class SettingsStore(context: Context) {
             useExp = prefs.getBoolean("use_exp", true),
             customNnuePath = prefs.getString("custom_nnue", "") ?: "",
             syzygyPath = prefs.getString("syzygy_path", "") ?: "",
-            botElo = prefs.getInt("bot_elo", 1200).coerceIn(400, 2800),
-            liveCoachEnabled = prefs.getBoolean("live_coach", true)
+            botElo = prefs.getInt("bot_elo", 1300).coerceIn(500, 2850),
+            liveCoachEnabled = prefs.getBoolean("live_coach", true),
+            syncPlatform = prefs.getString("sync_platform", "LICHESS") ?: "LICHESS",
+            syncUsername = prefs.getString("sync_username", "") ?: "",
+            syncGameCount = prefs.getInt("sync_game_count", 10).coerceIn(5, 20),
+            masteredLineIds = mastered
         )
     }
 
@@ -54,8 +63,12 @@ class SettingsStore(context: Context) {
             .putBoolean("use_exp", s.useExp)
             .putString("custom_nnue", s.customNnuePath)
             .putString("syzygy_path", s.syzygyPath)
-            .putInt("bot_elo", s.botElo.coerceIn(400, 2800))
+            .putInt("bot_elo", s.botElo.coerceIn(500, 2850))
             .putBoolean("live_coach", s.liveCoachEnabled)
+            .putString("sync_platform", s.syncPlatform)
+            .putString("sync_username", s.syncUsername)
+            .putInt("sync_game_count", s.syncGameCount.coerceIn(5, 20))
+            .putStringSet("mastered_lines", s.masteredLineIds)
             .apply()
     }
 }

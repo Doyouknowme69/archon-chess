@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="96"
+    android:viewportHeight="96">
+    <!-- Mikhail Tal — Warm vintage sepia/crimson ring, wavy hair, piercing gaze, fire motif -->
+    <path android:pathData="M48,2 A46,46 0 1,1 47.9,2 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="8" android:startY="8" android:endX="88" android:endY="88">
+                <item android:offset="0" android:color="#FFDC2626" />
+                <item android:offset="1" android:color="#FFE6B85C" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M48,6 A42,42 0 1,1 47.9,6 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="radial" android:centerX="48" android:centerY="34" android:gradientRadius="46">
+                <item android:offset="0" android:color="#FF331819" />
+                <item android:offset="1" android:color="#FF120D0E" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Vintage wool suit & dark tie -->
+    <path android:fillColor="#FF262123" android:pathData="M18,86 C20,66 32,59 48,59 C64,59 76,66 78,86 Z" />
+    <path android:fillColor="#FFE5E0D5" android:pathData="M39,60 L48,79 L57,60 L53,58 L48,67 L43,58 Z" />
+    <path android:fillColor="#FF991B1B" android:pathData="M46,66 L50,66 L51,83 L45,83 Z" />
+    <!-- Neck -->
+    <path android:fillColor="#FFD4AA90" android:pathData="M42,52 L54,52 L54,62 C50,65 46,65 42,62 Z" />
+    <!-- Dramatic sculpted face -->
+    <path android:fillColor="#FFE5BEAA" android:pathData="M34,39 C34,26 62,26 62,39 L59,51 C56,57 40,57 37,51 Z" />
+    <!-- Classic wavy dark-brown Magician hair -->
+    <path android:fillColor="#FF2D1E19" android:pathData="M30,41 C28,22 44,15 51,21 C57,17 67,24 65,41 C61,32 51,27 41,31 C36,33 32,37 30,41 Z" />
+    <!-- Piercing hypnotic dark eyes & arched brows -->
+    <path android:strokeColor="#FF2D1E19" android:strokeWidth="2" android:strokeLineCap="round" android:pathData="M36,38.5 L44.5,39.8 M51.5,39.8 L60,38.5" />
+    <path android:fillColor="#FF1A1210" android:pathData="M41.5,42.3 A2.3,2.1 0 1,1 41.4,42.3 Z M54.5,42.3 A2.3,2.1 0 1,1 54.4,42.3 Z" />
+    <path android:fillColor="#FFFDE68A" android:pathData="M42.2,42.6 A0.75,0.75 0 1,1 42.1,42.6 Z M55.2,42.6 A0.75,0.75 0 1,1 55.1,42.6 Z" />
+    <!-- Mischievous wizard smile -->
+    <path android:strokeColor="#FF6F3A32" android:strokeWidth="1.9" android:strokeLineCap="round" android:fillColor="#00000000" android:pathData="M43,50.8 C47,52.6 51,51.6 53.5,49.5" />
+    <!-- Subtle flame emblem -->
+    <path android:fillColor="#FFEF4444" android:pathData="M67,69 C71,73 72,78 67,82 C62,78 63,73 67,69 Z" />
+    <path android:fillColor="#FFE6B85C" android:pathData="M67,74 C69,76 69.5,79 67,81 C64.5,79 65,76 67,74 Z" />
+</vector>
