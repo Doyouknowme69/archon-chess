@@ -58,7 +58,7 @@ fun EvalBar(
 
     Box(
         modifier = modifier
-            .width(28.dp)
+            .width(30.dp)
             .fillMaxHeight()
             .clip(RoundedCornerShape(8.dp))
             .background(Color(0xFF1F2633))

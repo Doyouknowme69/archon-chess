@@ -108,26 +108,38 @@ object TacticalMotifDetector {
             " Best line: ${bestPvUci.take(4).joinToString(" ")}."
         } else ""
 
-        val (headline, explanation) = when (moveClass) {
-            MoveClass.BOOK -> "Book Move" to "$sanPlayed follows established opening theory."
-            MoveClass.BRILLIANT -> "Brilliant Sacrifice!" to
-                "$sanPlayed offers material with deep tactical compensation${motifText?.let { " ($it)" } ?: ""} — the only move keeping the edge."
-            MoveClass.GREAT -> "Great Move!" to
-                "$sanPlayed is the only critical move here${motifText?.let { ", using a $it motif" } ?: ""}."
-            MoveClass.BEST -> "Best Move" to
-                "$sanPlayed is the engine's top choice${motifText?.let { " ($it)" } ?: ""}."
-            MoveClass.EXCELLENT -> "Excellent" to
-                "$sanPlayed keeps nearly the full evaluation."
-            MoveClass.GOOD -> "Good Move" to
-                "$sanPlayed is solid, though $sanBest scored slightly higher."
-            MoveClass.INACCURACY -> "Inaccuracy" to
-                "$sanPlayed slips slightly. $sanBest was stronger${motifText?.let { " ($it)" } ?: ""}.$pvHint"
-            MoveClass.MISTAKE -> "Mistake" to
-                "$sanPlayed loses noticeable advantage${motifText?.let { " due to $it" } ?: ""}. Prefer $sanBest.$pvHint"
-            MoveClass.BLUNDER -> "Blunder" to
-                "$sanPlayed drops decisive material or allows mate${motifText?.let { " ($it)" } ?: ""}. $sanBest was needed.$pvHint"
-            MoveClass.MISS -> "Missed Chance" to
-                "Your opponent slipped, and $sanPlayed missed the punishment. $sanBest seized the opportunity${motifText?.let { " ($it)" } ?: ""}.$pvHint"
+        val (headline, explanation) = when {
+            after.isCheckmate() -> when (moveClass) {
+                MoveClass.BRILLIANT -> "Brilliant Checkmate!" to
+                    "$sanPlayed sacrifices material to deliver checkmate!${motifText?.let { " ($it)" } ?: ""}"
+                MoveClass.GREAT -> "Checkmate!" to
+                    "$sanPlayed finds the sole forced checkmate to finish the game!${motifText?.let { " ($it)" } ?: ""}"
+                else -> "Checkmate!" to
+                    "Checkmate! $sanPlayed cleanly finishes the game.${motifText?.let { " ($it)" } ?: ""}"
+            }
+            after.isStalemate() -> "Stalemate" to
+                "$sanPlayed leaves the opponent with no legal moves — draw by stalemate."
+            else -> when (moveClass) {
+                MoveClass.BOOK -> "Book Move" to "$sanPlayed follows established opening theory."
+                MoveClass.BRILLIANT -> "Brilliant Sacrifice!" to
+                    "$sanPlayed offers material with deep tactical compensation${motifText?.let { " ($it)" } ?: ""} — the only move keeping the edge."
+                MoveClass.GREAT -> "Great Move!" to
+                    "$sanPlayed is the only critical move here${motifText?.let { ", using a $it motif" } ?: ""}."
+                MoveClass.BEST -> "Best Move" to
+                    "$sanPlayed is the engine's top choice${motifText?.let { " ($it)" } ?: ""}."
+                MoveClass.EXCELLENT -> "Excellent" to
+                    "$sanPlayed keeps nearly the full evaluation."
+                MoveClass.GOOD -> "Good Move" to
+                    "$sanPlayed is solid, though $sanBest scored slightly higher."
+                MoveClass.INACCURACY -> "Inaccuracy" to
+                    "$sanPlayed slips slightly. $sanBest was stronger${motifText?.let { " ($it)" } ?: ""}.$pvHint"
+                MoveClass.MISTAKE -> "Mistake" to
+                    "$sanPlayed loses noticeable advantage${motifText?.let { " due to $it" } ?: ""}. Prefer $sanBest.$pvHint"
+                MoveClass.BLUNDER -> "Blunder" to
+                    "$sanPlayed drops decisive material or allows mate${motifText?.let { " ($it)" } ?: ""}. $sanBest was needed.$pvHint"
+                MoveClass.MISS -> "Missed Chance" to
+                    "Your opponent slipped, and $sanPlayed missed the punishment. $sanBest seized the opportunity${motifText?.let { " ($it)" } ?: ""}.$pvHint"
+            }
         }
 
         return CoachInsight(motifs.toList(), headline, explanation)

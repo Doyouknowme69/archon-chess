@@ -35,6 +35,17 @@
   - `engine/src/main.cpp`
 - **Tactical Score / NNUE Parity Error:** N/A for M1 (see M2 below).
 
+### Milestone 11: v1.1.0 — Checkmate/Game Review Fix & Deep Multi-Branch Opening Lessons — STATICALLY PASSED (2026-12-27)
+- **Game Review & Checkmate Bug Fix (`ChessTypes.kt`, `ExpectedPoints.kt`, `MoveClassifier.kt`, `TacticalMotifDetector.kt`, `GameReviewEngine.kt`, `EvalWidgets.kt`, `GameReviewScreen.kt`, `ArchonViewModel.kt`):**
+  - **Root cause fixed:** `GameReviewEngine` called `engine.analyze()` on already-checkmated `posAfter`, returning empty PV lines → `EvalScore(0)` → `isMateBlunder(M1, 0.00)` flagged checkmate as `?? Blunder`. `ExpectedPoints.fromScore` also treated `mateInMoves == 0` as losing (`0.000001`).
+  - Terminal-state guard checks `isCheckmate()` / `isStalemate()` / `isInsufficientMaterial()` / 50-move rule BEFORE searching; delivered checkmate scores `±30000, isMate = true, mateInMoves = 0` (`EP = 1.0/0.0`, Eval Bar displays **`#`**).
+  - `MoveClassifier` checks delivered checkmate first (`BEST` / `GREAT` / `BRILLIANT` only), protects `playedUci == bestMoveUci` above `MISS`/`isMateBlunder`/depth noise, and uses smooth Win-Probability bands (`>= 18%` Blunder, `>= 10%` Mistake, `>= 5%` Inaccuracy).
+  - Added `ReviewDepthMode` (`Fast (d10)` 140 ms / `Deep (d12)` 350 ms), Lichess `[%eval ...]` reuse in Fast mode, **White & Black Accuracy %** cards, **Key Moments** quick-jump chips, full **10-class** Report Card table, working **Show Best Line / Stop Preview**, celebratory checkmate Coach notes, and **2 new JUnit regression tests** (`MoveClassifierTest.kt`).
+- **Deep Multi-Branch Opening Lessons (`curated_openings.json`, `OpeningCourseModels.kt`, `OpeningCourseRepository.kt`, `EcoOpeningTrie.kt`, `OpeningMoveExplainer.kt`, `OpeningCoursesScreen.kt`, `ArchonViewModel.kt`):**
+  - Upgraded **35 flagship White & Black courses** with **3–4 named Opponent-Response Branches** and **14–22 ply** deep lines plus strategic `plan` notes → **`78` courses, `154` branches, `2,138` plies (`131,200 B`), `0` illegal moves in `archon-cli perft 1`**. (Fixed 2 real typos caught by `archon-cli`: `ruy_exchange` `c6c5`, `stafford_bc4_trap` `d3d4`.)
+  - Added **Opponent Responses (Branches)** mastery strip, **Quiz All Branches (Mixed Sparring)** toggle, **Branch Mastered — What's Next?** card (Next Branch / Play Middlegame / Retry Branch), and automatic deep ECO extension (`findDeepestExtension` up to 18 plies) + next-move continuation chips (`findNextBranches`) for all **3,865** World Encyclopedia entries.
+- **v1.1.0 Release Prep & Verification:** Bumped `versionCode = 2`, `versionName = "1.1.0"` in `android/app/build.gradle.kts`. Verified `CrashReportActivity` & `AndroidIcuRegexTest` intact; `78/78` curated (`154` branches, `2,138` plies), `3,865/3,865` ECO, & `54/54` puzzles `0` illegal; `54/54` KT balanced; `38/38` regex ICU-clean; `41/41` XMLs valid; `0` TODOs/deprecated icons/secrets; **`32` CI JUnit tests**.
+
 ### Milestone 10.2: Android 12 ICU Regex Crash Fix & Guard Test — STATICALLY PASSED (2026-12-27)
 - **Exact Device Crash Caught by `CrashReportActivity` (`SM-M315F`, Android 12 / SDK 31):** `PatternSyntaxException: Syntax error in regexp pattern near index 11` on `\{([^{}]*)}` inside `EcoOpeningTrie.Companion.OBJ_REGEX` (triggered via `EcoOpeningTrie()` at `ArchonViewModel.<init>`).
 - **Fixed 13 Android-ICU-unsafe regex literals across 4 files:**

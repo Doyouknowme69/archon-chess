@@ -148,6 +148,57 @@ class EcoOpeningTrie {
         }
     }
 
+    /**
+     * Finds the deepest named Encyclopedia sub-variation continuing from [prefixUci]
+     * (extending short 4-5 ply entries up to [maxPlies] automatically).
+     */
+    fun findDeepestExtension(prefixUci: List<String>, maxPlies: Int = 18): EcoEntry? {
+        if (prefixUci.isEmpty()) return null
+        var node = root
+        for (uci in prefixUci) {
+            node = node.children[uci] ?: return null
+        }
+        var best: EcoEntry? = node.entry
+        val stack = ArrayDeque<Node>()
+        for (child in node.children.values) stack.addLast(child)
+        while (stack.isNotEmpty()) {
+            val cur = stack.removeLast()
+            val e = cur.entry
+            if (e != null && e.movesUci.size > (best?.movesUci?.size ?: 0) && e.movesUci.size <= maxPlies) {
+                best = e
+            }
+            for (c in cur.children.values) stack.addLast(c)
+        }
+        return best?.takeIf { it.movesUci.size > prefixUci.size }
+    }
+
+    /**
+     * Lists popular next-move branch entries continuing from [prefixUci] (or siblings
+     * if [prefixUci] is already a leaf), sorted by subtree popularity.
+     */
+    fun findNextBranches(prefixUci: List<String>, maxBranches: Int = 6): List<EcoEntry> {
+        var node = root
+        for (uci in prefixUci) {
+            node = node.children[uci] ?: return emptyList()
+        }
+        val targetNode = if (node.children.isNotEmpty()) {
+            node
+        } else if (prefixUci.size >= 2) {
+            var parent = root
+            for (uci in prefixUci.dropLast(1)) {
+                parent = parent.children[uci] ?: return emptyList()
+            }
+            parent
+        } else {
+            return emptyList()
+        }
+        return targetNode.children.values
+            .sortedByDescending { it.lineCount }
+            .mapNotNull { findFirstEntry(it) }
+            .distinctBy { it.movesUci.take(prefixUci.size + 1) }
+            .take(maxBranches)
+    }
+
     private fun findFirstEntry(start: Node): EcoEntry? {
         start.entry?.let { return it }
         for (child in start.children.values) {

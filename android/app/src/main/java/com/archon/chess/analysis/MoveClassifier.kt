@@ -2,7 +2,6 @@ package com.archon.chess.analysis
 
 import com.archon.chess.engine.ChessMove
 import com.archon.chess.engine.ChessPosition
-import com.archon.chess.engine.Color
 import com.archon.chess.engine.EvalScore
 import com.archon.chess.engine.PieceType
 
@@ -44,21 +43,44 @@ data class ClassificationResult(
 )
 
 /**
- * Strict Chess.com-grade move classification powered by MultiPV 3 evaluations.
+ * Strict Chess.com-grade move classification powered by MultiPV 3 evaluations
+ * and smooth Win-Probability loss (never raw centipawn subtraction).
  */
 object MoveClassifier {
 
     fun classify(input: ClassificationInput): ClassificationResult {
+        val posAfter = input.positionBefore.makeMoveCopy(input.playedMove)
+        val deliversCheckmate = posAfter.isCheckmate()
+
         val epBest = ExpectedPoints.fromScore(input.bestEval)
-        val epPlayed = ExpectedPoints.fromScore(input.playedEval)
-        val epLoss = (epBest - epPlayed).coerceIn(0.0, 1.0)
+        val epPlayed = if (deliversCheckmate) 1.0 else ExpectedPoints.fromScore(input.playedEval)
+        val epLoss = if (deliversCheckmate) 0.0 else (epBest - epPlayed).coerceIn(0.0, 1.0)
         val epGap = if (input.secondEval != null) {
             (epBest - ExpectedPoints.fromScore(input.secondEval)).coerceAtLeast(0.0)
         } else {
             0.0
         }
         val isPlayedBestMove = input.playedMove.toUci() == input.bestMoveUci
+        val isSac = isGenuineNonPawnSacrifice(input.positionBefore, input.playedMove)
 
+        // 1. Delivering checkmate can NEVER be an Inaccuracy, Mistake, Miss, or Blunder.
+        if (deliversCheckmate) {
+            val mateClass = when {
+                isSac && epBest < 0.85 && input.secondEval != null && epGap >= 0.08 -> MoveClass.BRILLIANT
+                input.secondEval != null && epGap >= 0.12 -> MoveClass.GREAT
+                else -> MoveClass.BEST
+            }
+            return ClassificationResult(
+                moveClass = mateClass,
+                epBefore = epBest,
+                epAfter = 1.0,
+                epLoss = 0.0,
+                isSacrifice = isSac,
+                isUniqueBest = (input.secondEval != null && epGap >= 0.08)
+            )
+        }
+
+        // 2. Opening book theory is never penalized.
         if (input.isBookMove) {
             return ClassificationResult(
                 moveClass = MoveClass.BOOK,
@@ -70,11 +92,9 @@ object MoveClassifier {
             )
         }
 
-        val isSac = isGenuineNonPawnSacrifice(input.positionBefore, input.playedMove)
-
-        // Brilliant (!!): ALL 4 criteria mandatory.
+        // 3. Brilliant (!!): ALL 4 criteria mandatory.
         val isBrilliant =
-            epLoss <= 0.02 &&
+            (isPlayedBestMove || epLoss <= 0.02) &&
                 isSac &&
                 epBest < 0.85 &&
                 input.secondEval != null &&
@@ -91,8 +111,8 @@ object MoveClassifier {
             )
         }
 
-        // Great (!): Non-sacrifice uniquely critical best move or save.
-        val isGreat = !isSac && input.secondEval != null && epGap >= 0.12 && epLoss <= 0.02
+        // 4. Great (!): Non-sacrifice uniquely critical best move or save.
+        val isGreat = !isSac && input.secondEval != null && epGap >= 0.12 && (isPlayedBestMove || epLoss <= 0.02)
         if (isGreat) {
             return ClassificationResult(
                 moveClass = MoveClass.GREAT,
@@ -104,8 +124,23 @@ object MoveClassifier {
             )
         }
 
-        // Miss (✕): Opponent just blundered/erred (>= 0.14 EP) and player failed to punish (>= 0.10 EP loss).
-        if (input.priorOpponentEpLoss >= 0.14 && epLoss >= 0.10) {
+        // 5. Best-Move Guard: if user played the engine's exact #1 move, NEVER mark worse than BEST,
+        //    even if search-depth noise fluctuated between consecutive plies.
+        if (isPlayedBestMove) {
+            return ClassificationResult(
+                moveClass = MoveClass.BEST,
+                epBefore = epBest,
+                epAfter = epPlayed,
+                epLoss = epLoss.coerceAtMost(0.015),
+                isSacrifice = isSac,
+                isUniqueBest = false
+            )
+        }
+
+        val winPctLoss = epLoss * 100.0
+
+        // 6. Miss (✕): Opponent previously erred (>= 14% win chance) and player failed to punish (>= 10% loss).
+        if (input.priorOpponentEpLoss >= 0.14 && winPctLoss >= 10.0) {
             return ClassificationResult(
                 moveClass = MoveClass.MISS,
                 epBefore = epBest,
@@ -116,7 +151,7 @@ object MoveClassifier {
             )
         }
 
-        // Mate blunder overrides small numeric differences.
+        // 7. Mate blunder overrides small numeric differences (never fires on played checkmate or #1 move).
         if (ExpectedPoints.isMateBlunder(input.bestEval, input.playedEval)) {
             return ClassificationResult(
                 moveClass = MoveClass.BLUNDER,
@@ -128,12 +163,15 @@ object MoveClassifier {
             )
         }
 
+        // 8. Smooth win-probability thresholds:
+        //    < 1.5% -> Best | <= 3% -> Excellent | < 5% -> Good | >= 5% -> Inaccuracy
+        //    >= 10% -> Mistake | >= 18% -> Blunder
         val moveClass = when {
-            isPlayedBestMove || epLoss <= 0.015 -> MoveClass.BEST
-            epLoss <= 0.04 -> MoveClass.EXCELLENT
-            epLoss <= 0.08 -> MoveClass.GOOD
-            epLoss <= 0.14 -> MoveClass.INACCURACY
-            epLoss <= 0.24 -> MoveClass.MISTAKE
+            winPctLoss <= 1.5 -> MoveClass.BEST
+            winPctLoss <= 3.0 -> MoveClass.EXCELLENT
+            winPctLoss < 5.0 -> MoveClass.GOOD
+            winPctLoss < 10.0 -> MoveClass.INACCURACY
+            winPctLoss < 18.0 -> MoveClass.MISTAKE
             else -> MoveClass.BLUNDER
         }
 
@@ -156,16 +194,12 @@ object MoveClassifier {
         val us = movedPiece.color
         val them = us.opposite()
 
-        // 1. Direct sacrifice: moving a non-pawn piece onto an attacked/over-defended square where SEE <= -150
-        //    (covers exchange sacrifices like R for B/N as well as full minor/queen sacrifices).
         if (movedPiece.type != PieceType.PAWN && movedPiece.type != PieceType.KING) {
             if (posBefore.see(move) <= -150) {
                 return true
             }
         }
 
-        // 2. Indirect / passive sacrifice: move leaves a friendly non-pawn piece hanging
-        //    to a profitable opponent capture (opponent SEE >= +160).
         val after = posBefore.makeMoveCopy(move)
         val afterMaterial = after.totalMaterial(us) - after.totalMaterial(them)
         val beforeMaterial = posBefore.totalMaterial(us) - posBefore.totalMaterial(them)

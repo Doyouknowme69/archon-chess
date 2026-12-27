@@ -18,6 +18,7 @@ import com.archon.chess.analysis.GameReviewEngine
 import com.archon.chess.analysis.GameReviewReport
 import com.archon.chess.analysis.MoveClass
 import com.archon.chess.analysis.MoveClassifier
+import com.archon.chess.analysis.ReviewDepthMode
 import com.archon.chess.analysis.ReviewProgress
 import com.archon.chess.audio.SoundController
 import com.archon.chess.coach.COACH_PERSONAS
@@ -49,6 +50,7 @@ import com.archon.chess.net.ImportResult
 import com.archon.chess.net.OnlineChessHub
 import com.archon.chess.net.OnlineGameImporter
 import com.archon.chess.net.TablebaseResult
+import com.archon.chess.openings.EcoBranchOption
 import com.archon.chess.openings.OpeningBrowseTab
 import com.archon.chess.openings.OpeningCategory
 import com.archon.chess.openings.OpeningCourse
@@ -130,7 +132,8 @@ data class ReviewUiState(
     val drillActive: Boolean = false,
     val drillIndex: Int = 0,
     val drillFeedback: String? = null,
-    val savedGameId: Long? = null
+    val savedGameId: Long? = null,
+    val reviewDepthMode: ReviewDepthMode = ReviewDepthMode.FAST
 )
 
 @Immutable
@@ -542,7 +545,13 @@ class ArchonViewModel(application: Application) : AndroidViewModel(application) 
                         useNnue = cfg.useNnue
                     )
                 )
-                val report = activeReviewEngine.reviewGame(game, depth = 8)
+                val activeMode = _reviewState.value.reviewDepthMode
+                val report = activeReviewEngine.reviewGame(
+                    game = game,
+                    depth = activeMode.depth,
+                    movetimeMs = activeMode.movetimeMs,
+                    mode = activeMode
+                )
                 val mistakes = report.reviewedMoves.count {
                     it.moveClass in listOf(MoveClass.MISTAKE, MoveClass.BLUNDER, MoveClass.MISS)
                 }
@@ -559,7 +568,8 @@ class ArchonViewModel(application: Application) : AndroidViewModel(application) 
                 _reviewState.value = ReviewUiState(
                     report = report,
                     currentPly = if (report.reviewedMoves.isNotEmpty()) 1 else 0,
-                    savedGameId = savedId
+                    savedGameId = savedId,
+                    reviewDepthMode = activeMode
                 )
             } catch (e: CancellationException) {
                 throw e
@@ -569,6 +579,21 @@ class ArchonViewModel(application: Application) : AndroidViewModel(application) 
                 collector.cancel()
             }
         }
+    }
+
+    fun setReviewDepthMode(mode: ReviewDepthMode) =
+        _reviewState.update { it.copy(reviewDepthMode = mode) }
+
+    fun reReviewCurrentGame(mode: ReviewDepthMode) {
+        val current = _reviewState.value.report ?: return
+        val existingId = _reviewState.value.savedGameId
+        _reviewState.update { it.copy(reviewDepthMode = mode) }
+        startGameReview(current.game, source = current.game.event, existingId = existingId)
+    }
+
+    fun stopBestLinePreview() {
+        previewJob?.cancel()
+        _reviewState.update { it.copy(previewActive = false, previewPosition = null) }
     }
 
     fun cancelReview() {
@@ -1219,9 +1244,40 @@ class ArchonViewModel(application: Application) : AndroidViewModel(application) 
     ): List<EcoEntry> = ecoTrie.filterEncyclopedia(query, side, category, ecoVolume)
 
     fun startEncyclopediaEntry(entry: EcoEntry, mode: OpeningMode) {
-        val course = OpeningMoveExplainer.toPlayableCourse(entry)
+        val course = OpeningMoveExplainer.toPlayableCourse(entry, ecoTrie)
         val line = course.lines.firstOrNull() ?: return
         startOpeningLine(course, line, mode)
+    }
+
+    fun startEcoBranchContinuation(option: EcoBranchOption) {
+        val cur = _openingState.value
+        val matched = ecoTrie.findOpening(option.movesUci)
+            ?: EcoEntry(option.eco.ifBlank { "ECO" }, option.label, option.movesUci, cur.activeCourse?.side ?: Color.WHITE)
+        val course = OpeningMoveExplainer.toPlayableCourse(matched, ecoTrie)
+        val line = course.lines.firstOrNull() ?: return
+        startOpeningLine(course, line, cur.mode)
+    }
+
+    fun toggleQuizAllBranches() {
+        val cur = _openingState.value
+        val enable = !cur.quizAllBranches
+        val course = cur.activeCourse
+        _openingState.update { it.copy(quizAllBranches = enable) }
+        if (enable && course != null && course.lines.size > 1) {
+            val pool = course.lines.filter { it.id != cur.activeLine?.id }.ifEmpty { course.lines }
+            val picked = pool[Random.nextInt(pool.size)]
+            startOpeningLine(course, picked, OpeningMode.PRACTICE, keepQuizFlag = true)
+            postBanner("Quiz All Branches active — reacting to random opponent replies!")
+        }
+    }
+
+    fun nextOpeningBranch() {
+        val cur = _openingState.value
+        val course = cur.activeCourse ?: return
+        if (course.lines.isEmpty()) return
+        val idx = course.lines.indexOfFirst { it.id == cur.activeLine?.id }
+        val next = course.lines[(idx + 1) % course.lines.size]
+        startOpeningLine(course, next, cur.mode, keepQuizFlag = cur.quizAllBranches)
     }
 
     fun searchEcoBook(query: String, maxResults: Int = 12): List<EcoEntry> = ecoTrie.searchByQuery(query, maxResults)
@@ -1268,9 +1324,17 @@ class ArchonViewModel(application: Application) : AndroidViewModel(application) 
     }
     fun toggleOpeningHint() = _openingState.update { it.copy(showHint = !it.showHint) }
 
-    fun startOpeningLine(course: OpeningCourse, line: OpeningLine, mode: OpeningMode = _openingState.value.mode) {
+    fun startOpeningLine(
+        course: OpeningCourse,
+        line: OpeningLine,
+        mode: OpeningMode = _openingState.value.mode,
+        keepQuizFlag: Boolean = false
+    ) {
         openingJob?.cancel()
         val startPos = ChessPosition.startpos()
+        val nextEcoBranches = if (ecoTrie.entryCount > 0) {
+            OpeningMoveExplainer.buildNextBranchOptions(line.steps.map { it.uci }, ecoTrie)
+        } else emptyList()
         val feedback = if (mode == OpeningMode.LEARN) {
             line.steps.firstOrNull()?.let { first ->
                 if (course.side == Color.WHITE) first.note else "Opponent's opening move playing..."
@@ -1294,6 +1358,8 @@ class ArchonViewModel(application: Application) : AndroidViewModel(application) 
                 correctAttempts = 0,
                 showHint = (mode == OpeningMode.LEARN),
                 lineCompleted = false,
+                quizAllBranches = keepQuizFlag && it.quizAllBranches,
+                ecoNextBranches = nextEcoBranches,
                 feedback = feedback
             )
         }

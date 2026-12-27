@@ -34,6 +34,9 @@ class OpeningCoursesAndBotsTest {
         assertNotNull("curated_openings.json must exist", curatedFile)
         val courses = OpeningCourseRepository.loadFromJson(curatedFile!!.readText(Charsets.UTF_8))
         assertTrue("Expected >= 65 curated courses, found ${courses.size}", courses.size >= 65)
+        assertTrue("Expected >= 30 flagship multi-branch courses", courses.count { it.lines.size >= 3 } >= 30)
+        assertTrue("Expected >= 145 total branches", OpeningCourseRepository.totalLineCount >= 145)
+        assertTrue(courses.count { it.lines.any { ln -> ln.steps.size >= 14 } } >= 30)
         assertTrue(courses.count { it.side == Color.WHITE } >= 30)
         assertTrue(courses.count { it.side == Color.BLACK } >= 30)
 
@@ -88,10 +91,10 @@ class OpeningCoursesAndBotsTest {
         assertTrue("Expected Volume B entries", volB.size >= 400)
         assertTrue("Expected Black defenses", blackDefs.size >= 500)
 
-        // Spot-convert entries into playable courses with smart auto-generated move notes
+        // Spot-convert entries into multi-branch playable courses with smart auto-extension
         val samples = listOf(trie.entries.first(), gambits.first(), trie.entries.last())
         for (entry in samples) {
-            val playable = OpeningMoveExplainer.toPlayableCourse(entry)
+            val playable = OpeningMoveExplainer.toPlayableCourse(entry, trie)
             assertTrue("Playable steps missing for ${entry.name}", playable.lines.first().steps.isNotEmpty())
             assertTrue("Explanation blank for ${entry.name}", playable.lines.first().steps.first().note.isNotBlank())
             var pos = ChessPosition.startpos()
@@ -100,6 +103,12 @@ class OpeningCoursesAndBotsTest {
                 assertNotNull("Illegal encyclopedia move ${step.uci} in ${entry.name}", mv)
                 pos = pos.makeMoveCopy(mv!!)
             }
+        }
+        val italian = trie.entries.firstOrNull { it.eco == "C50" && it.name.equals("Italian Game", ignoreCase = true) }
+        if (italian != null) {
+            val expanded = OpeningMoveExplainer.toPlayableCourse(italian, trie)
+            assertTrue("Expected C50 Italian Game to extend deeper than 5 plies", expanded.lines.first().steps.size > italian.movesUci.size)
+            assertTrue("Expected C50 Italian Game to attach multiple branches", expanded.lines.size >= 2)
         }
     }
 

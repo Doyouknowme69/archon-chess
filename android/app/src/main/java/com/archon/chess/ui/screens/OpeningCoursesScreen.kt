@@ -653,11 +653,13 @@ private fun OpeningStudioCard(
                         Text("• ${course.eco}", fontSize = 10.5.sp, color = ArchonColors.TextMuted)
                     }
                     if (allMastered) Icon(Icons.Rounded.CheckCircle, "Mastered", tint = ArchonColors.Emerald, modifier = Modifier.size(16.dp))
-                    else Text(course.difficulty, fontSize = 10.5.sp, color = ArchonColors.TextMuted)
+                    else Text("${course.lines.count { it.id in masteredLineIds }}/${course.lines.size} branches", fontSize = 10.sp, color = ArchonColors.TextMuted)
                 }
 
                 Text(course.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(course.tagline, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                val maxPlies = course.lines.maxOfOrNull { it.steps.size } ?: 0
+                Text("${course.difficulty} • up to $maxPlies plies", fontSize = 10.5.sp, color = ArchonColors.Gold)
             }
         }
 
@@ -825,12 +827,97 @@ private fun OpeningTrainerView(
             }
         }
 
+        // Opponent Responses (Branches) Strip + Quiz All Branches toggle
+        if (course.lines.size > 1) {
+            val masteredCount = course.lines.count { it.id in mastered }
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text("Opponent Responses ($masteredCount/${course.lines.size} Mastered)", style = MaterialTheme.typography.labelSmall, color = ArchonColors.TextSecondary)
+                    FilterChip(
+                        selected = st.quizAllBranches,
+                        onClick = vm::toggleQuizAllBranches,
+                        label = { Text("Quiz All Branches", fontSize = 10.5.sp) }
+                    )
+                }
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(course.lines.size) { idx ->
+                        val br = course.lines[idx]
+                        val isCurrent = br.id == line.id
+                        val isDone = br.id in mastered
+                        Row(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(9.dp))
+                                .background(if (isCurrent) ArchonColors.Gold.copy(alpha = 0.16f) else STUDIO_CARD_BG)
+                                .border(
+                                    1.dp,
+                                    when {
+                                        isCurrent -> ArchonColors.Gold.copy(alpha = 0.65f)
+                                        isDone -> ArchonColors.Emerald.copy(alpha = 0.45f)
+                                        else -> STUDIO_CARD_BORDER
+                                    },
+                                    RoundedCornerShape(9.dp)
+                                )
+                                .clickable { vm.startOpeningLine(course, br, st.mode, keepQuizFlag = st.quizAllBranches) }
+                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            if (isDone) Icon(Icons.Rounded.CheckCircle, null, tint = ArchonColors.Emerald, modifier = Modifier.size(13.dp))
+                            Text(
+                                "${idx + 1}/${course.lines.size}: ${br.title}",
+                                fontSize = 11.sp,
+                                fontWeight = if (isCurrent) FontWeight.SemiBold else FontWeight.Normal,
+                                color = if (isCurrent) ArchonColors.Gold else ArchonColors.TextPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
         ChessBoardCanvas(
             position = st.position, boardTheme = boardTheme, flipped = course.side == ChessColor.BLACK,
             showCoordinates = showCoords, interactive = interactive, hapticsEnabled = haptics,
             lastMoveUci = st.movesUci.lastOrNull(), hintFromSq = hintFrom, hintToSq = hintTo,
             onMoveAttempt = vm::onOpeningUserMove, modifier = Modifier.fillMaxWidth()
         )
+
+        // Line Complete — What's Next? Card
+        if (st.lineCompleted) {
+            val curIdx = course.lines.indexOfFirst { it.id == line.id }
+            val nextBranch = if (course.lines.size > 1) course.lines[(curIdx + 1) % course.lines.size] else null
+            GlassCard(accentBorder = ArchonColors.Emerald.copy(alpha = 0.55f), modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Branch Mastered — What's Next?", style = MaterialTheme.typography.titleSmall, color = ArchonColors.Emerald)
+                    if (line.plan.isNotBlank()) {
+                        Text("Plan: ${line.plan}", style = MaterialTheme.typography.bodySmall, color = ArchonColors.TextPrimary)
+                    }
+                    if (nextBranch != null) {
+                        Button(
+                            onClick = vm::nextOpeningBranch,
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(containerColor = ArchonColors.Gold, contentColor = Color(0xFF241B08))
+                        ) {
+                            Text("Next Branch: ${nextBranch.title}", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            onClick = vm::continueOpeningInFullMatch,
+                            modifier = Modifier.weight(1f),
+                            colors = ButtonDefaults.buttonColors(containerColor = ArchonColors.Emerald, contentColor = Color(0xFF071E13))
+                        ) {
+                            Text("Play Middlegame", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                        OutlinedButton(onClick = { vm.startOpeningLine(course, line, st.mode, keepQuizFlag = st.quizAllBranches) }, modifier = Modifier.weight(1f)) {
+                            Text("Retry Branch", fontSize = 11.5.sp)
+                        }
+                    }
+                }
+            }
+        }
 
         GlassCard(accentBorder = if (st.lineCompleted) ArchonColors.Emerald.copy(alpha = 0.5f) else ArchonColors.Gold.copy(alpha = 0.35f), modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -848,13 +935,13 @@ private fun OpeningTrainerView(
                         Spacer(Modifier.width(4.dp))
                         Text(if (st.showHint) "Hide Hint" else "Hint", fontSize = 12.sp)
                     }
-                    OutlinedButton(onClick = { vm.startOpeningLine(course, line, st.mode) }, modifier = Modifier.weight(1f)) {
+                    OutlinedButton(onClick = { vm.startOpeningLine(course, line, st.mode, keepQuizFlag = st.quizAllBranches) }, modifier = Modifier.weight(1f)) {
                         Icon(Icons.Rounded.Refresh, null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
                         Text("Retry Line", fontSize = 12.sp)
                     }
                 }
-                if (st.lineCompleted || st.movesUci.size >= 4) {
+                if (!st.lineCompleted && st.movesUci.size >= 4) {
                     Button(
                         onClick = vm::continueOpeningInFullMatch,
                         modifier = Modifier.fillMaxWidth(),
@@ -863,6 +950,30 @@ private fun OpeningTrainerView(
                         Icon(Icons.Rounded.PlayArrow, null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
                         Text("Continue Playing From Here (Elo ${st.practiceElo})", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                    }
+                }
+            }
+        }
+
+        // Smart Automatic ECO Next-Move Continuations ("What if opponent plays...?")
+        if (st.ecoNextBranches.isNotEmpty()) {
+            GlassCard(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Explore Deeper ECO Branches", style = MaterialTheme.typography.titleSmall, color = ArchonColors.Gold)
+                    for (opt in st.ecoNextBranches.take(5)) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(ArchonColors.SurfaceElevated)
+                                .clickable { vm.startEcoBranchContinuation(opt) }
+                                .padding(horizontal = 10.dp, vertical = 7.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("What if ${opt.san}? (${opt.eco})", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = ArchonColors.TextPrimary)
+                            Text(opt.label, fontSize = 11.sp, color = ArchonColors.TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 8.dp))
+                        }
                     }
                 }
             }

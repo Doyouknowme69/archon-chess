@@ -128,17 +128,24 @@ data class EvalScore(
     fun displayText(whitePerspective: Boolean = true, stm: Color = Color.WHITE): String {
         val sign = if (whitePerspective && stm == Color.BLACK) -1 else 1
         return if (isMate) {
-            val m = mateInMoves * sign
-            if (m > 0) "M$m" else "-M${-m}"
+            if (mateInMoves == 0) "#"
+            else {
+                val m = mateInMoves * sign
+                if (m > 0) "M$m" else "-M${-m}"
+            }
         } else {
             val pawns = (cp * sign) / 100.0
-            if (pawns >= 0) "+%.2f".format(java.util.Locale.US, pawns)
-            else "%.2f".format(java.util.Locale.US, pawns)
+            if (pawns >= 0) "+%.1f".format(java.util.Locale.US, pawns)
+            else "%.1f".format(java.util.Locale.US, pawns)
         }
     }
 
     fun negated(): EvalScore =
         if (isMate) EvalScore(-cp, true, -mateInMoves) else EvalScore(-cp, false, 0)
+
+    companion object {
+        const val MATE_CP = 30000
+    }
 }
 
 data class Wdl(val win: Int, val draw: Int, val loss: Int)

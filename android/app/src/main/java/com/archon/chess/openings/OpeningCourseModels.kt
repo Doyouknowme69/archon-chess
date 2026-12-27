@@ -35,7 +35,18 @@ data class OpeningLine(
     val id: String,
     val title: String,
     val summary: String,
-    val steps: List<OpeningStep>
+    val steps: List<OpeningStep>,
+    val plan: String = ""
+)
+
+@Immutable
+data class EcoBranchOption(
+    val uci: String,
+    val san: String,
+    val label: String,
+    val eco: String,
+    val lineCount: Int,
+    val movesUci: List<String>
 )
 
 @Immutable
@@ -87,6 +98,8 @@ data class OpeningTrainerState(
     val streak: Int = 0,
     val showHint: Boolean = false,
     val lineCompleted: Boolean = false,
+    val quizAllBranches: Boolean = false,
+    val ecoNextBranches: List<EcoBranchOption> = emptyList(),
     val feedback: String = "Select an opening course to begin.",
     val browseTab: OpeningBrowseTab = OpeningBrowseTab.CURATED,
     val selectedSide: Color = Color.WHITE,

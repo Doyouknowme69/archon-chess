@@ -111,6 +111,7 @@ object OpeningCourseRepository {
                 val lid = lm["id"] as? String ?: continue
                 val lt = lm["t"] as? String ?: "Main Line"
                 val ls = lm["s"] as? String ?: ""
+                val lp = lm["p"] as? String ?: ""
                 val rawSteps = lm["steps"] as? List<*> ?: emptyList<Any>()
                 val steps = ArrayList<OpeningStep>(rawSteps.size)
                 for (st in rawSteps) {
@@ -119,7 +120,7 @@ object OpeningCourseRepository {
                     val n = sm["n"] as? String ?: ""
                     steps.add(OpeningStep(u, n))
                 }
-                if (steps.isNotEmpty()) lines.add(OpeningLine(lid, lt, ls, steps))
+                if (steps.isNotEmpty()) lines.add(OpeningLine(lid, lt, ls, steps, lp))
             }
             if (lines.isNotEmpty()) {
                 out.add(OpeningCourse(id, title, eco, side, cat, diff, tag, accentHex, lines, viral))

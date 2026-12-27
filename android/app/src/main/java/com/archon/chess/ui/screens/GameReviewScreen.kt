@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
@@ -37,17 +38,18 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.School
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
+import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -63,6 +65,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.archon.chess.analysis.GameReviewReport
 import com.archon.chess.analysis.MoveClass
+import com.archon.chess.analysis.ReviewDepthMode
+import com.archon.chess.analysis.ReviewedMove
 import com.archon.chess.engine.ChessPosition
 import com.archon.chess.engine.EvalScore
 import com.archon.chess.engine.Squares
@@ -96,7 +100,7 @@ fun GameReviewScreen(vm: ArchonViewModel) {
         if (progress.running) {
             GlassCard(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Analyzing Game with MultiPV 3…", style = MaterialTheme.typography.titleMedium)
+                    Text("Analyzing Game (${state.reviewDepthMode.label})…", style = MaterialTheme.typography.titleMedium)
                     LinearProgressIndicator(progress = { progress.fraction }, modifier = Modifier.fillMaxWidth())
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Text(progress.statusText, style = MaterialTheme.typography.bodySmall)
@@ -120,6 +124,21 @@ fun GameReviewScreen(vm: ArchonViewModel) {
                     }
                 }
             }
+            // Fast / Deep Review depth toggle
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text("Engine Depth:", style = MaterialTheme.typography.labelSmall)
+                ReviewDepthMode.entries.forEach { mode ->
+                    FilterChip(
+                        selected = state.reviewDepthMode == mode,
+                        onClick = { vm.setReviewDepthMode(mode) },
+                        label = { Text(mode.label, fontSize = 11.5.sp) }
+                    )
+                }
+            }
             Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { vm.selectTab(AppTab.MISTAKES) }, modifier = Modifier.weight(1f)) {
                     Text("Your Mistakes", fontSize = 12.sp)
@@ -132,7 +151,7 @@ fun GameReviewScreen(vm: ArchonViewModel) {
             return@Column
         }
 
-        // Opening header + 1-tap Import / Paste toggle button
+        // Opening header + Fast/Deep re-run + Import button
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -141,25 +160,24 @@ fun GameReviewScreen(vm: ArchonViewModel) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(report.game.summaryTitle, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 val ecoLabel = report.opening?.let { "${it.eco} • ${it.name}" } ?: "Opening"
-                Text(ecoLabel, style = MaterialTheme.typography.bodySmall, color = ArchonColors.Accent, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                val evalSource = if (report.usedServerEvals) " • Cloud Evals" else " • ${report.depthMode.label}"
+                Text(ecoLabel + evalSource, style = MaterialTheme.typography.bodySmall, color = ArchonColors.Gold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    text = "W ${"%.0f".format(report.whiteAccuracy)}% | B ${"%.0f".format(report.blackAccuracy)}%",
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = ArchonColors.TextPrimary
-                )
-                OutlinedButton(
-                    onClick = { vm.toggleReviewImport(true) },
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                    modifier = Modifier.height(34.dp)
-                ) {
-                    Icon(Icons.Rounded.ContentPaste, null, modifier = Modifier.size(14.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("Import", fontSize = 11.sp)
-                }
+            OutlinedButton(
+                onClick = { vm.toggleReviewImport(true) },
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                modifier = Modifier.height(34.dp)
+            ) {
+                Icon(Icons.Rounded.ContentPaste, null, modifier = Modifier.size(14.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("Import", fontSize = 11.sp)
             }
+        }
+
+        // Crisp White & Black Accuracy Summary Strip
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            AccuracyMiniCard("White", report.whiteAccuracy, report.whiteEstimatedElo, isLight = true, modifier = Modifier.weight(1f))
+            AccuracyMiniCard("Black", report.blackAccuracy, report.blackEstimatedElo, isLight = false, modifier = Modifier.weight(1f))
         }
 
         // Board + Animated Eval Bar
@@ -172,7 +190,7 @@ fun GameReviewScreen(vm: ArchonViewModel) {
         }
         val evalPt = report.evalGraph.getOrNull(state.currentPly) ?: report.evalGraph.firstOrNull()
         val lastUci = if (!state.drillActive && !state.previewActive) activeReviewed?.uci else null
-        val badge = if (!state.drillActive && !state.previewActive && activeReviewed != null) {
+        val badge = if (!state.drillActive && !state.previewActive && activeReviewed != null && activeReviewed.uci.length >= 4) {
             val dest = Squares.parse(activeReviewed.uci.substring(2, 4))
             SquareBadge(dest, activeReviewed.moveClass)
         } else null
@@ -181,13 +199,13 @@ fun GameReviewScreen(vm: ArchonViewModel) {
                 val f = Squares.parse(activeReviewed.bestMoveUci.substring(0, 2))
                 val t = Squares.parse(activeReviewed.bestMoveUci.substring(2, 4))
                 if (f != Squares.NONE && t != Squares.NONE) {
-                    add(BoardArrow(f, t, Color(0xCC34D399), 0.15f))
+                    add(BoardArrow(f, t, Color(0xCC38C985), 0.15f))
                 }
             }
         }
 
         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-            val boardSize = (maxWidth - 34.dp).coerceAtLeast(180.dp)
+            val boardSize = (maxWidth - 36.dp).coerceAtLeast(180.dp)
             Row(
                 modifier = Modifier.fillMaxWidth().height(boardSize),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -229,10 +247,38 @@ fun GameReviewScreen(vm: ArchonViewModel) {
             IconButton(onClick = { vm.reviewJumpToPly(report.reviewedMoves.size) }) { Icon(Icons.Rounded.FastForward, "End", tint = ArchonColors.TextPrimary) }
             IconButton(onClick = vm::toggleReviewFlip) { Icon(Icons.Rounded.SwapVert, "Flip", tint = ArchonColors.TextSecondary) }
             IconButton(onClick = vm::toggleReviewGraph) {
-                Icon(Icons.Rounded.BarChart, "Graph", tint = if (state.showEvalGraph) ArchonColors.Accent else ArchonColors.TextMuted)
+                Icon(Icons.Rounded.BarChart, "Graph", tint = if (state.showEvalGraph) ArchonColors.Gold else ArchonColors.TextMuted)
             }
             IconButton(onClick = vm::toggleReviewArrowMode) {
-                Icon(Icons.Rounded.Draw, "Arrows", tint = if (state.arrowMode) ArchonColors.AccentAmber else ArchonColors.TextMuted)
+                Icon(Icons.Rounded.Draw, "Arrows", tint = if (state.arrowMode) ArchonColors.Emerald else ArchonColors.TextMuted)
+            }
+        }
+
+        // Key Moments quick-jump chips
+        if (report.keyMoments.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Key Moments", style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 4.dp))
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(report.keyMoments, key = { "km_${it.ply}" }) { km ->
+                        val isMate = km.evalAfterWhite.isMate && km.evalAfterWhite.mateInMoves == 0
+                        val badgeColor = Color(km.moveClass.colorHex)
+                        val moveNo = (km.ply + 1) / 2
+                        val dot = if (km.ply % 2 == 1) "." else "..."
+                        Row(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(badgeColor.copy(alpha = 0.14f))
+                                .border(1.dp, badgeColor.copy(alpha = 0.55f), RoundedCornerShape(8.dp))
+                                .clickable { vm.reviewJumpToPly(km.ply) }
+                                .padding(horizontal = 8.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(if (isMate) "#" else km.moveClass.glyph, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = badgeColor)
+                            Text("$moveNo$dot${km.san}", fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = ArchonColors.TextPrimary)
+                        }
+                    }
+                }
             }
         }
 
@@ -244,13 +290,13 @@ fun GameReviewScreen(vm: ArchonViewModel) {
         LazyRow(state = listState, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             itemsIndexed(report.reviewedMoves) { idx, rm ->
                 val selected = (state.currentPly == idx + 1)
-                val bg = if (selected) ArchonColors.Accent.copy(alpha = 0.24f) else ArchonColors.Surface
+                val bg = if (selected) ArchonColors.Gold.copy(alpha = 0.22f) else ArchonColors.Surface
                 val label = if (idx % 2 == 0) "${idx / 2 + 1}.${rm.san}" else rm.san
                 Row(
                     modifier = Modifier
                         .clip(RoundedCornerShape(8.dp))
                         .background(bg)
-                        .border(1.dp, if (selected) ArchonColors.Accent else ArchonColors.SurfaceBorder, RoundedCornerShape(8.dp))
+                        .border(1.dp, if (selected) ArchonColors.Gold else ArchonColors.SurfaceBorder, RoundedCornerShape(8.dp))
                         .clickable { vm.reviewJumpToPly(idx + 1) }
                         .padding(horizontal = 8.dp, vertical = 5.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -278,12 +324,17 @@ fun GameReviewScreen(vm: ArchonViewModel) {
                 CoachCard(
                     activeMove = activeReviewed,
                     drillFeedback = state.drillFeedback,
+                    previewActive = state.previewActive,
                     retryCount = report.retryQueue.size,
-                    onShowBestLine = vm::showBestLinePreview,
+                    onShowBestLine = { if (state.previewActive) vm.stopBestLinePreview() else vm.showBestLinePreview() },
                     onRetryMistakes = vm::startRetryMistakesDrill
                 )
             } else {
-                ReportCard(report = report)
+                ReportCard(
+                    report = report,
+                    currentMode = state.reviewDepthMode,
+                    onReReview = { mode -> vm.reReviewCurrentGame(mode) }
+                )
             }
         }
         Text(
@@ -296,9 +347,43 @@ fun GameReviewScreen(vm: ArchonViewModel) {
 }
 
 @Composable
+private fun AccuracyMiniCard(
+    side: String,
+    accuracy: Double,
+    estimatedElo: Int,
+    isLight: Boolean,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(ArchonColors.Surface)
+            .border(1.dp, ArchonColors.SurfaceBorder, RoundedCornerShape(12.dp))
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            Box(
+                modifier = Modifier
+                    .size(12.dp)
+                    .background(if (isLight) Color(0xFFF4F5F7) else Color(0xFF1F242E), CircleShape)
+                    .border(1.dp, ArchonColors.SurfaceBorderStrong, CircleShape)
+            )
+            Column {
+                Text(side, fontSize = 11.sp, color = ArchonColors.TextMuted)
+                Text("Est. $estimatedElo", fontSize = 10.5.sp, color = ArchonColors.TextSecondary)
+            }
+        }
+        Text("${"%.1f".format(accuracy)}%", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = ArchonColors.Gold)
+    }
+}
+
+@Composable
 private fun CoachCard(
-    activeMove: com.archon.chess.analysis.ReviewedMove?,
+    activeMove: ReviewedMove?,
     drillFeedback: String?,
+    previewActive: Boolean,
     retryCount: Int,
     onShowBestLine: () -> Unit,
     onRetryMistakes: () -> Unit
@@ -311,20 +396,21 @@ private fun CoachCard(
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (activeMove == null) {
                 Text("Coach Ready", style = MaterialTheme.typography.titleMedium)
-                Text("Tap any move or scrub the Eval Graph to inspect tactical explanations.", style = MaterialTheme.typography.bodySmall)
+                Text("Tap any move, Key Moment, or scrub the Eval Graph to inspect explanations.", style = MaterialTheme.typography.bodySmall)
             } else {
                 val clsColor = Color(activeMove.moveClass.colorHex)
+                val isMate = activeMove.evalAfterWhite.isMate && activeMove.evalAfterWhite.mateInMoves == 0
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Box(
                         modifier = Modifier.size(34.dp).background(clsColor, CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(activeMove.moveClass.glyph, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Text(if (isMate) "#" else activeMove.moveClass.glyph, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                     }
                     Column(modifier = Modifier.weight(1f)) {
                         Text("${activeMove.san} — ${activeMove.coach.headline}", style = MaterialTheme.typography.titleMedium)
                         Text(
-                            "Accuracy ${"%.1f".format(activeMove.moveAccuracy)}% • ${activeMove.phase.label}${activeMove.clockText?.let { " • $it" } ?: ""}",
+                            "Accuracy ${"%.1f".format(activeMove.moveAccuracy)}% • ${activeMove.phase.label} • ${activeMove.evalAfterWhite.displayText(true)}${activeMove.clockText?.let { " • $it" } ?: ""}",
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
@@ -335,22 +421,22 @@ private fun CoachCard(
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(
                     onClick = onShowBestLine,
-                    enabled = activeMove != null,
+                    enabled = activeMove != null && (previewActive || activeMove.bestPvUci.isNotEmpty()),
                     modifier = Modifier.weight(1f)
                 ) {
-                    Icon(Icons.Rounded.PlayArrow, null, modifier = Modifier.size(16.dp))
+                    Icon(if (previewActive) Icons.Rounded.Stop else Icons.Rounded.PlayArrow, null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text("Best Line", fontSize = 12.sp)
+                    Text(if (previewActive) "Stop Preview" else "Show Best Line", fontSize = 12.sp)
                 }
                 Button(
                     onClick = onRetryMistakes,
                     enabled = retryCount > 0,
                     modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.buttonColors(containerColor = ArchonColors.AccentEmerald)
+                    colors = ButtonDefaults.buttonColors(containerColor = ArchonColors.Emerald, contentColor = Color(0xFF071E13))
                 ) {
                     Icon(Icons.Rounded.School, null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text("Retry ($retryCount)", fontSize = 12.sp)
+                    Text("Retry Mistakes ($retryCount)", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -358,21 +444,33 @@ private fun CoachCard(
 }
 
 @Composable
-private fun ReportCard(report: GameReviewReport) {
+private fun ReportCard(
+    report: GameReviewReport,
+    currentMode: ReviewDepthMode,
+    onReReview: (ReviewDepthMode) -> Unit
+) {
     Card(
         colors = CardDefaults.cardColors(containerColor = ArchonColors.Surface),
         shape = RoundedCornerShape(16.dp),
         modifier = Modifier.fillMaxWidth().border(1.dp, ArchonColors.SurfaceBorder, RoundedCornerShape(16.dp))
     ) {
-        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
             Text("Game Report Card", style = MaterialTheme.typography.titleMedium)
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                 MetricCol("White", "${"%.1f".format(report.whiteAccuracy)}%", "Est. ${report.whiteEstimatedElo}")
                 MetricCol("Black", "${"%.1f".format(report.blackAccuracy)}%", "Est. ${report.blackEstimatedElo}")
             }
             val displayClasses = listOf(
-                MoveClass.BRILLIANT, MoveClass.GREAT, MoveClass.BEST,
-                MoveClass.INACCURACY, MoveClass.MISTAKE, MoveClass.BLUNDER, MoveClass.MISS
+                MoveClass.BRILLIANT,
+                MoveClass.GREAT,
+                MoveClass.BEST,
+                MoveClass.EXCELLENT,
+                MoveClass.GOOD,
+                MoveClass.BOOK,
+                MoveClass.INACCURACY,
+                MoveClass.MISTAKE,
+                MoveClass.MISS,
+                MoveClass.BLUNDER
             )
             for (mc in displayClasses) {
                 Row(
@@ -380,12 +478,12 @@ private fun ReportCard(report: GameReviewReport) {
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("${report.whiteCounts[mc] ?: 0}", fontWeight = FontWeight.Bold, modifier = Modifier.width(28.dp))
+                    Text("${report.whiteCounts[mc] ?: 0}", fontWeight = FontWeight.Bold, fontSize = 12.5.sp, modifier = Modifier.width(28.dp))
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Box(modifier = Modifier.size(10.dp).background(Color(mc.colorHex), CircleShape))
+                        Box(modifier = Modifier.size(9.dp).background(Color(mc.colorHex), CircleShape))
                         Text(mc.displayName, style = MaterialTheme.typography.bodySmall, color = ArchonColors.TextPrimary)
                     }
-                    Text("${report.blackCounts[mc] ?: 0}", fontWeight = FontWeight.Bold, modifier = Modifier.width(28.dp))
+                    Text("${report.blackCounts[mc] ?: 0}", fontWeight = FontWeight.Bold, fontSize = 12.5.sp, modifier = Modifier.width(28.dp))
                 }
             }
             if (report.whitePhaseGrades.isNotEmpty()) {
@@ -396,6 +494,15 @@ private fun ReportCard(report: GameReviewReport) {
                 val phasesText = report.blackPhaseGrades.joinToString("  •  ") { "${it.phase.label}: ${it.letter}" }
                 Text("Black Phases — $phasesText", style = MaterialTheme.typography.labelSmall)
             }
+            Row(modifier = Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ReviewDepthMode.entries.forEach { mode ->
+                    FilterChip(
+                        selected = currentMode == mode && report.depthMode == mode,
+                        onClick = { onReReview(mode) },
+                        label = { Text("Re-run ${mode.label}", fontSize = 11.sp) }
+                    )
+                }
+            }
         }
     }
 }
@@ -404,7 +511,7 @@ private fun ReportCard(report: GameReviewReport) {
 private fun MetricCol(label: String, value: String, sub: String) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(label, style = MaterialTheme.typography.labelSmall)
-        Text(value, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = ArchonColors.Accent)
+        Text(value, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = ArchonColors.Gold)
         Text(sub, style = MaterialTheme.typography.bodySmall)
     }
 }
