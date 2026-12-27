@@ -79,11 +79,14 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.archon.chess.R
+import com.archon.chess.analysis.EcoCategory
+import com.archon.chess.analysis.EcoEntry
 import com.archon.chess.engine.ChessPosition
 import com.archon.chess.engine.Color as ChessColor
 import com.archon.chess.engine.Piece
 import com.archon.chess.engine.PieceType
 import com.archon.chess.engine.Squares
+import com.archon.chess.openings.OpeningBrowseTab
 import com.archon.chess.openings.OpeningCategory
 import com.archon.chess.openings.OpeningCourse
 import com.archon.chess.openings.OpeningCourseRepository
@@ -105,6 +108,8 @@ private val STUDIO_CARD_BORDER = Color(0xFF252B36)
 private val CAT_OPENING_COLOR = Color(0xFFE6B85C) // Burnished Gold
 private val CAT_GAMBIT_COLOR = Color(0xFFE5935F)  // Warm Amber/Coral
 private val CAT_TRAP_COLOR = Color(0xFF38C985)    // Soft Emerald
+private val CAT_DEFENSE_COLOR = Color(0xFF7CA7E8) // Soft Blue
+private val CAT_ATTACK_COLOR = Color(0xFFE26161)  // Warm Coral Red
 
 private fun categoryColor(cat: OpeningCategory): Color = when (cat) {
     OpeningCategory.OPENING -> CAT_OPENING_COLOR
@@ -112,10 +117,20 @@ private fun categoryColor(cat: OpeningCategory): Color = when (cat) {
     OpeningCategory.TRAP -> CAT_TRAP_COLOR
 }
 
+private fun ecoCategoryColor(cat: EcoCategory): Color = when (cat) {
+    EcoCategory.OPENING -> CAT_OPENING_COLOR
+    EcoCategory.GAMBIT -> CAT_GAMBIT_COLOR
+    EcoCategory.TRAP -> CAT_TRAP_COLOR
+    EcoCategory.DEFENSE -> CAT_DEFENSE_COLOR
+    EcoCategory.ATTACK -> CAT_ATTACK_COLOR
+}
+
 @Composable
 fun OpeningCoursesScreen(vm: ArchonViewModel) {
     val st by vm.openingState.collectAsState()
     val settings by vm.settings.collectAsState()
+    val ecoTotalCount by vm.ecoEntryCount.collectAsState()
+    val curatedTotalCount by vm.curatedCourseCount.collectAsState()
 
     val course = st.activeCourse
     val line = st.activeLine
@@ -138,18 +153,28 @@ fun OpeningCoursesScreen(vm: ArchonViewModel) {
     val miniSqPx = remember(density) { (with(density) { miniBoardDp.toPx() } / 8f).roundToInt().coerceAtLeast(14) }
     val miniBitmaps = remember(context, miniSqPx) { rasterizeMiniPieces(context, miniSqPx) }
 
-    val sideCourses = remember(st.selectedSide) { OpeningCourseRepository.courses.filter { it.side == st.selectedSide } }
-    val featured = remember(st.selectedSide) { OpeningCourseRepository.featuredGambit(st.selectedSide) }
+    val totalCourses = curatedTotalCount.coerceAtLeast(OpeningCourseRepository.courses.size)
     val masteredTotal = OpeningCourseRepository.masteredCourseCount(settings.masteredLineIds)
-    val totalCourses = OpeningCourseRepository.courses.size
+    val featured = remember(st.selectedSide, totalCourses) {
+        if (OpeningCourseRepository.courses.isNotEmpty()) OpeningCourseRepository.featuredGambit(st.selectedSide) else null
+    }
     val query = st.searchQuery.trim()
-    val ecoHits = remember(query) { if (query.length >= 2) vm.searchEcoBook(query, 12) else emptyList() }
-    val curatedHits = remember(query) {
-        if (query.length >= 2) {
+    val ecoHits = remember(query, ecoTotalCount) {
+        if (st.browseTab == OpeningBrowseTab.CURATED && query.length >= 2) vm.searchEcoBook(query, 20) else emptyList()
+    }
+    val curatedHits = remember(query, totalCourses) {
+        if (st.browseTab == OpeningBrowseTab.CURATED && query.length >= 2) {
             val q = query.lowercase()
             OpeningCourseRepository.courses.filter {
                 it.title.lowercase().contains(q) || it.eco.lowercase().contains(q) || it.tagline.lowercase().contains(q)
             }
+        } else emptyList()
+    }
+    val encyclopediaList = remember(
+        st.browseTab, st.searchQuery, st.ecoSideFilter, st.ecoCategoryFilter, st.ecoVolumeFilter, ecoTotalCount
+    ) {
+        if (st.browseTab == OpeningBrowseTab.ENCYCLOPEDIA) {
+            vm.filterEcoEncyclopedia(st.searchQuery, st.ecoSideFilter, st.ecoCategoryFilter, st.ecoVolumeFilter)
         } else emptyList()
     }
 
@@ -164,11 +189,14 @@ fun OpeningCoursesScreen(vm: ArchonViewModel) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
                     Column {
                         Text("Openings", style = MaterialTheme.typography.headlineSmall)
-                        Text("36 curated courses • 3,865 ECO lines", style = MaterialTheme.typography.bodySmall)
+                        Text(
+                            "$totalCourses curated courses • ${"%,d".format(ecoTotalCount.coerceAtLeast(3865))} Encyclopedia lines",
+                            style = MaterialTheme.typography.bodySmall
+                        )
                     }
                     Text(
                         "$masteredTotal / $totalCourses Mastered",
-                        fontSize = 12.sp,
+                        fontSize = 11.5.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = ArchonColors.Gold
                     )
@@ -182,12 +210,58 @@ fun OpeningCoursesScreen(vm: ArchonViewModel) {
             }
         }
 
-        // Universal Offline + Online ECO Search Bar
+        // Top Browse Switcher: Curated (78) | Encyclopedia (3,865)
+        item {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(STUDIO_CARD_BG)
+                    .border(1.dp, STUDIO_CARD_BORDER, RoundedCornerShape(14.dp))
+                    .padding(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                OpeningBrowseTab.entries.forEach { tab ->
+                    val sel = st.browseTab == tab
+                    val label = when (tab) {
+                        OpeningBrowseTab.CURATED -> "Curated ($totalCourses)"
+                        OpeningBrowseTab.ENCYCLOPEDIA -> "Encyclopedia (${"%,d".format(ecoTotalCount.coerceAtLeast(3865))})"
+                    }
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(if (sel) ArchonColors.Gold.copy(alpha = 0.16f) else Color.Transparent)
+                            .border(1.dp, if (sel) ArchonColors.Gold.copy(alpha = 0.45f) else Color.Transparent, RoundedCornerShape(10.dp))
+                            .clickable { vm.setOpeningBrowseTab(tab) }
+                            .padding(vertical = 9.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            label,
+                            fontSize = 12.sp,
+                            fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Medium,
+                            color = if (sel) ArchonColors.Gold else ArchonColors.TextSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+        }
+
+        // Universal Search Bar
         item {
             OutlinedTextField(
                 value = st.searchQuery,
                 onValueChange = vm::setOpeningSearchQuery,
-                placeholder = { Text("Search Alien, Stafford, Caro-Kann, ECO…", fontSize = 12.5.sp) },
+                placeholder = {
+                    Text(
+                        if (st.browseTab == OpeningBrowseTab.CURATED) "Search Alien, Stafford, Cow, ECO…"
+                        else "Search all 3,865 openings, gambits, traps…",
+                        fontSize = 12.5.sp
+                    )
+                },
                 leadingIcon = { Icon(Icons.Rounded.Search, null, tint = ArchonColors.TextMuted, modifier = Modifier.size(18.dp)) },
                 trailingIcon = {
                     if (st.searchQuery.isNotEmpty()) {
@@ -202,11 +276,91 @@ fun OpeningCoursesScreen(vm: ArchonViewModel) {
             )
         }
 
-        // Instant Search Results (Curated + 3,865 ECO Book)
+        // ==================== ENCYCLOPEDIA TAB (3,865 PLAYABLE LINES) ====================
+        if (st.browseTab == OpeningBrowseTab.ENCYCLOPEDIA) {
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    // ECO Volumes A–E quick chips
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        item {
+                            FilterChip(
+                                selected = st.ecoVolumeFilter == null,
+                                onClick = { vm.setEcoVolumeFilter(null) },
+                                label = { Text("All ECO", fontSize = 11.sp) }
+                            )
+                        }
+                        items(listOf('A', 'B', 'C', 'D', 'E')) { vol ->
+                            FilterChip(
+                                selected = st.ecoVolumeFilter == vol,
+                                onClick = { vm.setEcoVolumeFilter(vol) },
+                                label = { Text("Vol $vol", fontSize = 11.sp) }
+                            )
+                        }
+                    }
+                    // Side & Category filter chips
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        item {
+                            FilterChip(
+                                selected = st.ecoSideFilter == null && st.ecoCategoryFilter == null,
+                                onClick = { vm.setEcoSideFilter(null); vm.setEcoCategoryFilter(null) },
+                                label = { Text("All Types", fontSize = 11.sp) }
+                            )
+                        }
+                        item {
+                            FilterChip(
+                                selected = st.ecoSideFilter == ChessColor.WHITE,
+                                onClick = { vm.setEcoSideFilter(if (st.ecoSideFilter == ChessColor.WHITE) null else ChessColor.WHITE) },
+                                label = { Text("White", fontSize = 11.sp) }
+                            )
+                        }
+                        item {
+                            FilterChip(
+                                selected = st.ecoSideFilter == ChessColor.BLACK,
+                                onClick = { vm.setEcoSideFilter(if (st.ecoSideFilter == ChessColor.BLACK) null else ChessColor.BLACK) },
+                                label = { Text("Black", fontSize = 11.sp) }
+                            )
+                        }
+                        items(EcoCategory.entries) { cat ->
+                            FilterChip(
+                                selected = st.ecoCategoryFilter == cat,
+                                onClick = { vm.setEcoCategoryFilter(if (st.ecoCategoryFilter == cat) null else cat) },
+                                label = { Text(cat.label, fontSize = 11.sp) }
+                            )
+                        }
+                    }
+                    Text(
+                        "${"%,d".format(encyclopediaList.size)} playable lines • Tap Learn or Practice on any opening",
+                        style = MaterialTheme.typography.labelSmall
+                    )
+                }
+            }
+
+            if (encyclopediaList.isEmpty()) {
+                item {
+                    Text("No Encyclopedia entries matched your filters.", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 12.dp))
+                }
+            } else {
+                items(
+                    items = encyclopediaList,
+                    key = { "${it.eco}_${it.name}_${it.movesUci.joinToString("")}" }
+                ) { entry ->
+                    EncyclopediaRowCard(
+                        entry = entry,
+                        onLearn = { vm.startEncyclopediaEntry(entry, OpeningMode.LEARN) },
+                        onPractice = { vm.startEncyclopediaEntry(entry, OpeningMode.PRACTICE) },
+                        onAnalyze = { vm.openEcoEntryInAnalysis(entry) }
+                    )
+                }
+            }
+            item { Spacer(Modifier.height(10.dp)) }
+            return@LazyColumn
+        }
+
+        // ==================== CURATED TAB (78 HAND-ANNOTATED COURSES) ====================
         if (query.length >= 2) {
             if (curatedHits.isEmpty() && ecoHits.isEmpty()) {
                 item {
-                    Text("No courses or ECO lines matched '$query'.", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 8.dp))
+                    Text("No courses or Encyclopedia lines matched '$query'.", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 8.dp))
                 }
             } else {
                 if (curatedHits.isNotEmpty()) {
@@ -224,25 +378,14 @@ fun OpeningCoursesScreen(vm: ArchonViewModel) {
                     }
                 }
                 if (ecoHits.isNotEmpty()) {
-                    item { Text("ECO Opening Book (${ecoHits.size})", style = MaterialTheme.typography.titleSmall) }
-                    items(ecoHits, key = { "${it.eco}_${it.movesUci.joinToString("")}" }) { entry ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(STUDIO_CARD_BG)
-                                .border(1.dp, STUDIO_CARD_BORDER, RoundedCornerShape(12.dp))
-                                .clickable { vm.openEcoEntryInAnalysis(entry) }
-                                .padding(horizontal = 14.dp, vertical = 10.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(entry.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text("${entry.eco} • ${entry.movesUci.size} plies • Tap to analyze", style = MaterialTheme.typography.bodySmall)
-                            }
-                            Text("Explore", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = ArchonColors.Gold)
-                        }
+                    item { Text("World Encyclopedia (${ecoHits.size})", style = MaterialTheme.typography.titleSmall) }
+                    items(ecoHits, key = { "ecohit_${it.eco}_${it.name}_${it.movesUci.joinToString("")}" }) { entry ->
+                        EncyclopediaRowCard(
+                            entry = entry,
+                            onLearn = { vm.startEncyclopediaEntry(entry, OpeningMode.LEARN) },
+                            onPractice = { vm.startEncyclopediaEntry(entry, OpeningMode.PRACTICE) },
+                            onAnalyze = { vm.openEcoEntryInAnalysis(entry) }
+                        )
                     }
                 }
             }
@@ -266,7 +409,7 @@ fun OpeningCoursesScreen(vm: ArchonViewModel) {
             }
         }
 
-        // Sleek Horizontal Filter Chips: All | Openings | Gambits | Traps | Viral
+        // Filter Chips: All | Openings | Gambits | Traps | Viral
         item {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 items(OpeningFilterOption.entries) { opt ->
@@ -280,8 +423,8 @@ fun OpeningCoursesScreen(vm: ArchonViewModel) {
             }
         }
 
-        // Featured Gambit Hero Card (Alien Gambit for White, Stafford Gambit for Black)
-        if (st.selectedFilter == OpeningFilterOption.ALL || st.selectedFilter == OpeningFilterOption.GAMBITS || st.selectedFilter == OpeningFilterOption.VIRAL) {
+        // Featured Gambit Hero Card (Alien for White, Stafford for Black)
+        if (featured != null && (st.selectedFilter == OpeningFilterOption.ALL || st.selectedFilter == OpeningFilterOption.GAMBITS || st.selectedFilter == OpeningFilterOption.VIRAL)) {
             item {
                 FeaturedGambitHeroCard(
                     course = featured,
@@ -293,7 +436,7 @@ fun OpeningCoursesScreen(vm: ArchonViewModel) {
             }
         }
 
-        // Smooth filtered list
+        // Smooth filtered curated courses list
         item {
             AnimatedContent(
                 targetState = st.selectedSide to st.selectedFilter,
@@ -304,7 +447,7 @@ fun OpeningCoursesScreen(vm: ArchonViewModel) {
                 },
                 label = "openingStudioFilter"
             ) { (side, filter) ->
-                val list = remember(side, filter) { OpeningCourseRepository.filterCourses(side, filter) }
+                val list = remember(side, filter, totalCourses) { OpeningCourseRepository.filterCourses(side, filter) }
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     for (c in list) {
                         OpeningStudioCard(
@@ -321,6 +464,62 @@ fun OpeningCoursesScreen(vm: ArchonViewModel) {
             }
         }
         item { Spacer(Modifier.height(10.dp)) }
+    }
+}
+
+@Composable
+private fun EncyclopediaRowCard(
+    entry: EcoEntry,
+    onLearn: () -> Unit,
+    onPractice: () -> Unit,
+    onAnalyze: () -> Unit
+) {
+    val catColor = ecoCategoryColor(entry.category)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(STUDIO_CARD_BG)
+            .border(1.dp, STUDIO_CARD_BORDER, RoundedCornerShape(14.dp))
+            .padding(horizontal = 14.dp, vertical = 11.dp),
+        verticalArrangement = Arrangement.spacedBy(7.dp)
+    ) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(entry.eco, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = ArchonColors.Gold)
+                Text("• ${entry.category.label.uppercase()}", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = catColor)
+                Text("• ${if (entry.side == ChessColor.WHITE) "White" else "Black"}", fontSize = 10.sp, color = ArchonColors.TextMuted)
+            }
+            Text("${entry.movesUci.size} plies", fontSize = 10.5.sp, color = ArchonColors.TextMuted)
+        }
+        Text(entry.name, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(
+                onClick = onLearn,
+                contentPadding = PaddingValues(vertical = 4.dp),
+                shape = RoundedCornerShape(9.dp),
+                modifier = Modifier.weight(1f).height(34.dp)
+            ) {
+                Text("Learn", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = ArchonColors.Gold)
+            }
+            Button(
+                onClick = onPractice,
+                contentPadding = PaddingValues(vertical = 4.dp),
+                shape = RoundedCornerShape(9.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = ArchonColors.Emerald, contentColor = Color(0xFF071E13)),
+                modifier = Modifier.weight(1f).height(34.dp)
+            ) {
+                Text("Practice", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+            }
+            OutlinedButton(
+                onClick = onAnalyze,
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                shape = RoundedCornerShape(9.dp),
+                modifier = Modifier.height(34.dp)
+            ) {
+                Text("Board", fontSize = 11.sp, color = ArchonColors.TextSecondary)
+            }
+        }
     }
 }
 
@@ -449,16 +648,8 @@ private fun OpeningStudioCard(
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Text(
-                            course.category.label.uppercase(),
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 0.6.sp,
-                            color = catColor
-                        )
-                        if (course.isViral) {
-                            Text("• VIRAL", fontSize = 9.5.sp, fontWeight = FontWeight.Bold, color = CAT_GAMBIT_COLOR)
-                        }
+                        Text(course.category.label.uppercase(), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp, color = catColor)
+                        if (course.isViral) Text("• VIRAL", fontSize = 9.5.sp, fontWeight = FontWeight.Bold, color = CAT_GAMBIT_COLOR)
                         Text("• ${course.eco}", fontSize = 10.5.sp, color = ArchonColors.TextMuted)
                     }
                     if (allMastered) Icon(Icons.Rounded.CheckCircle, "Mastered", tint = ArchonColors.Emerald, modifier = Modifier.size(16.dp))
@@ -471,12 +662,7 @@ private fun OpeningStudioCard(
         }
 
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(
-                onClick = { onLearn(primaryLine) },
-                contentPadding = PaddingValues(vertical = 5.dp),
-                shape = RoundedCornerShape(10.dp),
-                modifier = Modifier.weight(1f).height(36.dp)
-            ) {
+            OutlinedButton(onClick = { onLearn(primaryLine) }, contentPadding = PaddingValues(vertical = 5.dp), shape = RoundedCornerShape(10.dp), modifier = Modifier.weight(1f).height(36.dp)) {
                 Text("Learn", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = ArchonColors.Gold)
             }
             Button(

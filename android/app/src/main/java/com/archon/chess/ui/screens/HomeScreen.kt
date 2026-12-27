@@ -195,7 +195,7 @@ fun HomeScreen(vm: ArchonViewModel) {
                         )
                         Text(
                             if (hasActiveGame) "${playState.movesSan.size} plies • ${playState.activeBot.name}"
-                            else "Play with Coach, 20 personalities, 54 offline puzzles & 36 openings.",
+                            else "Play with Coach, 20 personalities, 54 offline puzzles & 3,865+ openings.",
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
@@ -303,7 +303,7 @@ fun HomeScreen(vm: ArchonViewModel) {
                                 }
                                 Column {
                                     Text("Openings Studio", style = MaterialTheme.typography.titleMedium)
-                                    Text("$masteredCourses/$totalCourses Mastered • Alien, Stafford & 3,865 ECO", style = MaterialTheme.typography.bodySmall)
+                                    Text("$masteredCourses/$totalCourses Mastered • 3,865+ World Encyclopedia", style = MaterialTheme.typography.bodySmall)
                                 }
                             }
                             Icon(Icons.Rounded.ChevronRight, null, tint = ArchonColors.TextMuted)

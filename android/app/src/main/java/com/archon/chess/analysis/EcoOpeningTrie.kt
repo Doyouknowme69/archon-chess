@@ -1,9 +1,28 @@
 package com.archon.chess.analysis
 
+import androidx.compose.runtime.Immutable
+import com.archon.chess.engine.Color
+
+enum class EcoCategory(val code: String, val label: String) {
+    OPENING("O", "Opening"),
+    GAMBIT("G", "Gambit"),
+    TRAP("T", "Trap"),
+    DEFENSE("D", "Defense"),
+    ATTACK("A", "Attack");
+
+    companion object {
+        fun fromCode(code: String): EcoCategory =
+            entries.firstOrNull { it.code.equals(code, ignoreCase = true) } ?: OPENING
+    }
+}
+
+@Immutable
 data class EcoEntry(
     val eco: String,
     val name: String,
-    val movesUci: List<String>
+    val movesUci: List<String>,
+    val side: Color = Color.WHITE,
+    val category: EcoCategory = EcoCategory.OPENING
 )
 
 data class ExplorerMove(
@@ -14,8 +33,9 @@ data class ExplorerMove(
 )
 
 /**
- * Compact move-sequence Trie for bundled offline ECO Opening Book (`assets/eco_openings.json`,
- * 3,800+ CC0 named lines). Uses a zero-dependency JSON parser so JVM unit tests need no Android SDK.
+ * Compact move-sequence Trie & searchable catalog for the bundled CC0 World Opening
+ * Encyclopedia (`assets/eco_openings.json`, 3,865 named lines).
+ * Pure Kotlin zero-dependency parser so JVM unit tests run with no Android SDK mocks.
  */
 class EcoOpeningTrie {
     private class Node {
@@ -25,6 +45,9 @@ class EcoOpeningTrie {
     }
 
     private val root = Node()
+    private val allEntries = ArrayList<EcoEntry>(4000)
+
+    val entries: List<EcoEntry> get() = allEntries
     var entryCount: Int = 0
         private set
 
@@ -36,6 +59,7 @@ class EcoOpeningTrie {
             node.lineCount++
         }
         node.entry = entry
+        allEntries.add(entry)
         entryCount++
     }
 
@@ -96,19 +120,32 @@ class EcoOpeningTrie {
         val q = query.trim().lowercase()
         if (q.length < 2) return emptyList()
         val matches = ArrayList<EcoEntry>(maxResults)
-        fun dfs(node: Node) {
-            if (matches.size >= maxResults) return
-            val e = node.entry
-            if (e != null && (e.name.lowercase().contains(q) || e.eco.lowercase().contains(q))) {
+        for (e in allEntries) {
+            if (e.name.lowercase().contains(q) || e.eco.lowercase().contains(q)) {
                 matches.add(e)
-            }
-            for (child in node.children.values) {
-                dfs(child)
-                if (matches.size >= maxResults) return
+                if (matches.size >= maxResults) break
             }
         }
-        dfs(root)
         return matches
+    }
+
+    /**
+     * Full World Encyclopedia filter for 60 FPS LazyColumn browsing (no cap on browse results).
+     */
+    fun filterEncyclopedia(
+        query: String = "",
+        side: Color? = null,
+        category: EcoCategory? = null,
+        ecoVolume: Char? = null
+    ): List<EcoEntry> {
+        val q = query.trim().lowercase()
+        val vol = ecoVolume?.uppercaseChar()
+        return allEntries.filter { e ->
+            (side == null || e.side == side) &&
+                (category == null || e.category == category) &&
+                (vol == null || e.eco.firstOrNull()?.uppercaseChar() == vol) &&
+                (q.isEmpty() || e.name.lowercase().contains(q) || e.eco.lowercase().contains(q))
+        }
     }
 
     private fun findFirstEntry(start: Node): EcoEntry? {
@@ -120,21 +157,43 @@ class EcoOpeningTrie {
     }
 
     companion object {
-        private val OBJ_ENTRY_REGEX = Regex(
-            "\"e\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"\\s*,\\s*\"n\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"\\s*,\\s*\"u\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\""
-        )
+        private val OBJ_REGEX = Regex("\\{([^{}]*)}")
+        private val KEY_E = Regex("\"e\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"")
+        private val KEY_N = Regex("\"n\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"")
+        private val KEY_U = Regex("\"u\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"")
+        private val KEY_S = Regex("\"s\"\\s*:\\s*\"([wbWB])\"")
+        private val KEY_C = Regex("\"c\"\\s*:\\s*\"([A-Za-z]+)\"")
 
         fun fromCompactJson(jsonText: String): EcoOpeningTrie {
             val trie = EcoOpeningTrie()
-            for (m in OBJ_ENTRY_REGEX.findAll(jsonText)) {
-                val eco = unescapeJson(m.groupValues[1])
-                val name = unescapeJson(m.groupValues[2])
-                val moves = unescapeJson(m.groupValues[3]).split(' ').filter { it.isNotBlank() }
-                if (moves.isNotEmpty()) {
-                    trie.insert(EcoEntry(eco, name, moves))
+            for (obj in OBJ_REGEX.findAll(jsonText)) {
+                val body = obj.groupValues[1]
+                val eco = KEY_E.find(body)?.groupValues?.get(1)?.let(::unescapeJson) ?: continue
+                val name = KEY_N.find(body)?.groupValues?.get(1)?.let(::unescapeJson) ?: continue
+                val movesRaw = KEY_U.find(body)?.groupValues?.get(1)?.let(::unescapeJson) ?: continue
+                val moves = movesRaw.split(' ').filter { it.isNotBlank() }
+                if (moves.isEmpty()) continue
+                val side = when (KEY_S.find(body)?.groupValues?.get(1)?.lowercase()) {
+                    "b" -> Color.BLACK
+                    "w" -> Color.WHITE
+                    else -> if (moves.size % 2 == 1) Color.WHITE else Color.BLACK
                 }
+                val cat = KEY_C.find(body)?.groupValues?.get(1)?.let { EcoCategory.fromCode(it) }
+                    ?: deriveFallbackCategory(name)
+                trie.insert(EcoEntry(eco, name, moves, side, cat))
             }
             return trie
+        }
+
+        private fun deriveFallbackCategory(name: String): EcoCategory {
+            val nl = name.lowercase()
+            return when {
+                "trap" in nl || "mate" in nl -> EcoCategory.TRAP
+                "gambit" in nl -> EcoCategory.GAMBIT
+                "defense" in nl || "defence" in nl -> EcoCategory.DEFENSE
+                "attack" in nl -> EcoCategory.ATTACK
+                else -> EcoCategory.OPENING
+            }
         }
 
         private fun unescapeJson(s: String): String = s

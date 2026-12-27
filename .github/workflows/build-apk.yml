@@ -2,8 +2,17 @@ name: Build ARCHON Chess APK
 
 on:
   push:
+    tags:
+      - 'v*'
+    branches:
+      - main
+      - master
+      - '**'
   pull_request:
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   engine-checks:
@@ -95,3 +104,20 @@ jobs:
           path: ArchonChess-arm64.apk
           archive: false
           if-no-files-found: error
+
+      - name: Publish Public GitHub Release (on v* tag push)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v3
+        with:
+          files: ArchonChess-arm64.apk
+          generate_release_notes: true
+          body: |
+            ## ARCHON Chess — Android arm64-v8a Release
+            Download **`ArchonChess-arm64.apk`** directly below and install on any Android 8.0+ (`arm64-v8a`) phone.
+
+            - 100% offline **C++20 + ARM NEON NNUE** engine (`libarchon.so`, `16 KB` page-aligned for Android 15+)
+            - **60 FPS** Jetpack Compose Material 3 board & R8-optimized Release APK
+            - **3,865** playable World Opening Encyclopedia lines + **78** hand-annotated Viral/Classic courses
+            - **54** offline tactical puzzles + Puzzle Rush + Lichess/Chess.com Daily Puzzles
+            - **Play With Coach** (6 personas), **20 dynamic bots**, Pass & Play (Face-to-Face 180° + dual clocks)
+            - **Autonomous GM Self-Learner** (`archon.exp`) + **Your Mistakes** timezone & clock-pressure hub

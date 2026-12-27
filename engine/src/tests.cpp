@@ -186,13 +186,14 @@ bool run_wdl_test() {
 }
 
 bool run_exp_trap_test(SearchEngine& search) {
-    const char* trap_path = "/data/user/0/ai.antigem/files/usr/tmp/archon_test.exp";
-    const char* fallback_path = "archon_test.exp";
-    std::string exp_file = fallback_path;
-    if (FILE* probe = std::fopen(trap_path, "wb")) {
-        std::fclose(probe);
-        std::remove(trap_path);
-        exp_file = trap_path;
+    std::string exp_file = "archon_test.exp";
+    if (const char* tmpdir = std::getenv("TMPDIR"); tmpdir != nullptr && tmpdir[0] != '\0') {
+        const std::string candidate = std::string(tmpdir) + "/archon_test.exp";
+        if (FILE* probe = std::fopen(candidate.c_str(), "wb")) {
+            std::fclose(probe);
+            std::remove(candidate.c_str());
+            exp_file = candidate;
+        }
     }
 
     ExperienceBook exp;

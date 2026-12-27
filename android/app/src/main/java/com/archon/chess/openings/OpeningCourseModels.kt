@@ -1,6 +1,7 @@
 package com.archon.chess.openings
 
 import androidx.compose.runtime.Immutable
+import com.archon.chess.analysis.EcoCategory
 import com.archon.chess.engine.ChessPosition
 import com.archon.chess.engine.Color
 
@@ -16,6 +17,11 @@ enum class OpeningFilterOption(val label: String) {
     GAMBITS("Gambits"),
     TRAPS("Traps"),
     VIRAL("Viral")
+}
+
+enum class OpeningBrowseTab(val label: String) {
+    CURATED("Curated (78)"),
+    ENCYCLOPEDIA("Encyclopedia (3,865)")
 }
 
 @Immutable
@@ -82,10 +88,14 @@ data class OpeningTrainerState(
     val showHint: Boolean = false,
     val lineCompleted: Boolean = false,
     val feedback: String = "Select an opening course to begin.",
+    val browseTab: OpeningBrowseTab = OpeningBrowseTab.CURATED,
     val selectedSide: Color = Color.WHITE,
     val selectedCategory: OpeningCategory? = null,
     val selectedFilter: OpeningFilterOption = OpeningFilterOption.ALL,
-    val searchQuery: String = ""
+    val searchQuery: String = "",
+    val ecoVolumeFilter: Char? = null,
+    val ecoSideFilter: Color? = null,
+    val ecoCategoryFilter: EcoCategory? = null
 ) {
     val accuracyPct: Int
         get() = if (attempts == 0) 100 else ((correctAttempts * 100) / attempts)

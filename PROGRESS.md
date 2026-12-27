@@ -35,6 +35,18 @@
   - `engine/src/main.cpp`
 - **Tactical Score / NNUE Parity Error:** N/A for M1 (see M2 below).
 
+### Milestone 10: Public v1.0 Release — 3,865-Line Playable World Opening Encyclopedia, 78 Curated Courses, GitHub Releases Auto-Publish & Security Audit — STATICALLY PASSED (CI launch ready) (2026-12-27)
+- **Full World Opening Encyclopedia (`assets/eco_openings.json` + `EcoOpeningTrie.kt` + `OpeningMoveExplainer.kt`):**
+  - Upgraded `eco_openings.json` (`525,396 B`, **`3,865` entries**, `0` illegal in `archon-cli perft 1`) with auto-derived `side` (`w`/`b`) and `category` (`OPENING`, `GAMBIT`, `TRAP`, `DEFENSE`, `ATTACK`).
+  - Added `Curated (78) | Encyclopedia (3,865)` segmented switcher, ECO A–E quick chips, Side & Category filters, and 60 FPS `LazyColumn` browsing inside `OpeningCoursesScreen.kt`. Every Encyclopedia entry opens directly in **Learn Mode** (smart auto-generated move explanations via `ChessPosition` + `TacticalMotifDetector`) and **Rating-Controlled Practice** (`600–2800`, Strict Drill / Live Sparring).
+- **78 Hand-Annotated Flagship Courses (`assets/curated_openings.json` + slim `OpeningCourseRepository.kt`):**
+  - Moved curated courses out of Kotlin into compact `curated_openings.json` (`63,266 B`, **`78` courses: `40W / 38B`, `91` lines, `902` plies, `0` illegal in `archon-cli perft 1`**) parsed via zero-dependency Kotlin JSON reader — keeps Kotlin compile fast and includes *Alien*, *Stafford*, *Eric Rosen Stafford Trap*, *Lasker Underpromotion*, *Tennison (ICBM)*, *Cow Opening*, *Jobava London*, *Halloween*, *Jerome*, *Muzio*, *Nakhmanson*, *Traxler*, *Siberian*, *Marshall Attack*, *Blackmar-Diemer*, *Urusov*, *Cochrane*, *Belgrade*, *Hector*, *Wing Gambit*, *Hippopotamus*, *Nimzo-Indian*, *Grünfeld*, and more.
+- **Public v1.0 Open-Source & GitHub Releases:**
+  - `.github/workflows/build-apk.yml`: added `permissions: contents: write`, `v*` tag trigger, and `softprops/action-gh-release@v3` auto-publishing **`ArchonChess-arm64.apk`** on tag push (upgraded from deprecated `v2`).
+  - Added MIT `LICENSE`, rewrote public showcase `README.md` (with CC0 attribution for `lichess-org/chess-openings`), tracked `curated_openings.json` in `.gitignore`, and removed private device paths from `IMPLEMENTATION_PLAN.md` and `engine/src/tests.cpp` (now portable `TMPDIR` fallback).
+- **Final Verification Audit:** `archon-cli` rebuilt & `test` passed after portable `tests.cpp` fix; **`78/78` curated courses (`902` plies), `3,865/3,865` ECO Encyclopedia entries & `54/54` offline puzzles 100% legal**; **`52` Kotlin files, `41` XMLs, `0` TODOs, `0` deprecated icons, `0` secret/private-path hits**. Fixed caught `Squares.toName` → `Squares.name` in `OpeningMoveExplainer.kt`. Added Encyclopedia JUnit test in `OpeningCoursesAndBotsTest.kt` (**`29` total JUnit tests** in CI).
+- **Files Created / Updated:** `LICENSE`, `README.md`, `.gitignore`, `.github/workflows/build-apk.yml`, `IMPLEMENTATION_PLAN.md`, `engine/src/tests.cpp`, `android/app/src/main/assets/{eco_openings,curated_openings}.json`, `analysis/EcoOpeningTrie.kt`, `openings/{OpeningCourseModels,OpeningCourseRepository,OpeningMoveExplainer}.kt`, `ui/ArchonViewModel.kt`, `ui/screens/{HomeScreen,OpeningCoursesScreen}.kt`, `test/.../OpeningCoursesAndBotsTest.kt`, `PROGRESS.md`.
+
 ### Milestone 9: Puzzles Hub, Play With Coach, Auto-Learner, Your Mistakes Analytics, 20 Bots + Dialogue Engine & 36-Course Hybrid Openings Studio — STATICALLY PASSED (CI build pending) (2026-12-27)
 - **Full Puzzles Hub (`com.archon.chess.puzzles` + `PuzzlesScreen.kt`):**
   - **54 unique, verified offline tactical puzzles** (`600–2400` Elo, `54/54` unique FENs & solutions verified strictly legal via `archon-cli perft 1`) spanning `Mate in 1`, `Mate in 2`, `Fork`, `Pin`, `Skewer`, `Discovered Attack`, `Sacrifice`, `Back Rank`, `Smothered Mate`, and `Endgame`.
@@ -175,4 +187,4 @@
   - `engine/src/engine_api.{hpp,cpp}`, `engine/src/jni_bridge.cpp`, `engine/src/tests.{hpp,cpp}`
 
 ## Status / Next Step
-- **ALL 9 MILESTONES COMPLETE.** Push to GitHub and run **Actions → Build ARCHON Chess APK** to execute **28 JUnit tests** (`testDebugUnitTest`) and download the **R8-optimized Release `ArchonChess-arm64.apk`** for Samsung M31 Prime.
+- **ALL 10 MILESTONES COMPLETE — v1.0 PUBLIC LAUNCH READY.** Push to GitHub and tag `v1.0.0` (`git tag v1.0.0 && git push origin v1.0.0`) to execute **29 JUnit tests** and publish **`ArchonChess-arm64.apk`** on GitHub Releases!

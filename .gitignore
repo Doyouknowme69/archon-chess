@@ -25,3 +25,4 @@ __pycache__/
 # Explicitly keep bundled Android assets tracked
 !android/app/src/main/assets/archon-default.nnue
 !android/app/src/main/assets/eco_openings.json
+!android/app/src/main/assets/curated_openings.json

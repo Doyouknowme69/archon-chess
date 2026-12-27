@@ -9,6 +9,7 @@ import androidx.core.content.FileProvider
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.archon.chess.analysis.DrillItem
+import com.archon.chess.analysis.EcoCategory
 import com.archon.chess.analysis.EcoEntry
 import com.archon.chess.analysis.EcoOpeningTrie
 import com.archon.chess.analysis.ExpectedPoints
@@ -48,11 +49,14 @@ import com.archon.chess.net.ImportResult
 import com.archon.chess.net.OnlineChessHub
 import com.archon.chess.net.OnlineGameImporter
 import com.archon.chess.net.TablebaseResult
+import com.archon.chess.openings.OpeningBrowseTab
 import com.archon.chess.openings.OpeningCategory
 import com.archon.chess.openings.OpeningCourse
+import com.archon.chess.openings.OpeningCourseRepository
 import com.archon.chess.openings.OpeningFilterOption
 import com.archon.chess.openings.OpeningLine
 import com.archon.chess.openings.OpeningMode
+import com.archon.chess.openings.OpeningMoveExplainer
 import com.archon.chess.openings.OpeningTrainerState
 import com.archon.chess.openings.PracticeStyle
 import com.archon.chess.pgn.InputKind
@@ -206,6 +210,12 @@ class ArchonViewModel(application: Application) : AndroidViewModel(application) 
     private val _openingState = MutableStateFlow(OpeningTrainerState())
     val openingState: StateFlow<OpeningTrainerState> = _openingState.asStateFlow()
 
+    private val _ecoEntryCount = MutableStateFlow(0)
+    val ecoEntryCount: StateFlow<Int> = _ecoEntryCount.asStateFlow()
+
+    private val _curatedCourseCount = MutableStateFlow(OpeningCourseRepository.courses.size)
+    val curatedCourseCount: StateFlow<Int> = _curatedCourseCount.asStateFlow()
+
     // Analysis Board
     private val _analysisState = MutableStateFlow(AnalysisState())
     val analysisState: StateFlow<AnalysisState> = _analysisState.asStateFlow()
@@ -307,8 +317,17 @@ class ArchonViewModel(application: Application) : AndroidViewModel(application) 
             }
 
             try {
+                val curatedJson = app.assets.open("curated_openings.json").bufferedReader(Charsets.UTF_8).use { it.readText() }
+                val loadedCurated = OpeningCourseRepository.loadFromJson(curatedJson)
+                _curatedCourseCount.value = loadedCurated.size
+            } catch (_: Exception) {
+                // Keep disk/empty safely if asset missing
+            }
+
+            try {
                 val ecoJson = app.assets.open("eco_openings.json").bufferedReader(Charsets.UTF_8).use { it.readText() }
                 ecoTrie = EcoOpeningTrie.fromCompactJson(ecoJson)
+                _ecoEntryCount.value = ecoTrie.entryCount
                 activeReviewEngine = GameReviewEngine(engine, ecoTrie)
                 updateAnalysisOpening()
             } catch (_: Exception) {
@@ -1158,6 +1177,24 @@ class ArchonViewModel(application: Application) : AndroidViewModel(application) 
         it.copy(selectedFilter = filter, selectedCategory = cat)
     }
     fun setOpeningSearchQuery(query: String) = _openingState.update { it.copy(searchQuery = query) }
+    fun setOpeningBrowseTab(tab: OpeningBrowseTab) = _openingState.update { it.copy(browseTab = tab) }
+    fun setEcoVolumeFilter(volume: Char?) = _openingState.update { it.copy(ecoVolumeFilter = volume) }
+    fun setEcoSideFilter(side: Color?) = _openingState.update { it.copy(ecoSideFilter = side) }
+    fun setEcoCategoryFilter(cat: EcoCategory?) = _openingState.update { it.copy(ecoCategoryFilter = cat) }
+
+    fun filterEcoEncyclopedia(
+        query: String,
+        side: Color?,
+        category: EcoCategory?,
+        ecoVolume: Char?
+    ): List<EcoEntry> = ecoTrie.filterEncyclopedia(query, side, category, ecoVolume)
+
+    fun startEncyclopediaEntry(entry: EcoEntry, mode: OpeningMode) {
+        val course = OpeningMoveExplainer.toPlayableCourse(entry)
+        val line = course.lines.firstOrNull() ?: return
+        startOpeningLine(course, line, mode)
+    }
+
     fun searchEcoBook(query: String, maxResults: Int = 12): List<EcoEntry> = ecoTrie.searchByQuery(query, maxResults)
     fun openEcoEntryInAnalysis(entry: EcoEntry) {
         stopAnalysis()

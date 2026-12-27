@@ -1,6 +1,6 @@
 # ARCHON Chess (Android) — Implementation Plan
 
-> **Workspace root:** `/data/user/0/ai.antigem/files/home/chess engine/` (contains a space — **every** path in shell commands, CMake, Gradle, and CI YAML is double-quoted; no extra nested wrapper directory).
+> **Workspace root:** `chess engine/` (contains a space — **every** path in shell commands, CMake, Gradle, and CI YAML is double-quoted; no extra nested wrapper directory).
 > **Status:** Awaiting user approval before creating or editing any source code files.
 
 ---
