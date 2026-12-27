@@ -9,7 +9,9 @@ import androidx.core.content.FileProvider
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.archon.chess.analysis.DrillItem
+import com.archon.chess.analysis.EcoEntry
 import com.archon.chess.analysis.EcoOpeningTrie
+import com.archon.chess.analysis.ExpectedPoints
 import com.archon.chess.analysis.ExplorerMove
 import com.archon.chess.analysis.GameReviewEngine
 import com.archon.chess.analysis.GameReviewReport
@@ -17,6 +19,11 @@ import com.archon.chess.analysis.MoveClass
 import com.archon.chess.analysis.MoveClassifier
 import com.archon.chess.analysis.ReviewProgress
 import com.archon.chess.audio.SoundController
+import com.archon.chess.coach.COACH_PERSONAS
+import com.archon.chess.coach.CoachModeEngine
+import com.archon.chess.coach.CoachPersona
+import com.archon.chess.coach.CoachSessionState
+import com.archon.chess.data.AutoLearnLogRecord
 import com.archon.chess.data.SavedGameRecord
 import com.archon.chess.data.SavedGamesRepository
 import com.archon.chess.data.SettingsStore
@@ -29,11 +36,21 @@ import com.archon.chess.engine.EngineConfig
 import com.archon.chess.engine.EngineLine
 import com.archon.chess.engine.EvalScore
 import com.archon.chess.engine.STARTPOS_FEN
+import com.archon.chess.learner.AutoLearnProgress
+import com.archon.chess.learner.AutoLearnWorker
+import com.archon.chess.learner.AutoLearnerEngine
+import com.archon.chess.mistakes.MistakeTimeFormatter
+import com.archon.chess.mistakes.UserMistakeRecord
+import com.archon.chess.net.ConnectivityObserver
+import com.archon.chess.net.ExplorerOnlineMove
 import com.archon.chess.net.GamePlatform
 import com.archon.chess.net.ImportResult
+import com.archon.chess.net.OnlineChessHub
 import com.archon.chess.net.OnlineGameImporter
+import com.archon.chess.net.TablebaseResult
 import com.archon.chess.openings.OpeningCategory
 import com.archon.chess.openings.OpeningCourse
+import com.archon.chess.openings.OpeningFilterOption
 import com.archon.chess.openings.OpeningLine
 import com.archon.chess.openings.OpeningMode
 import com.archon.chess.openings.OpeningTrainerState
@@ -42,6 +59,13 @@ import com.archon.chess.pgn.InputKind
 import com.archon.chess.pgn.ParseOutcome
 import com.archon.chess.pgn.ParsedGame
 import com.archon.chess.pgn.PgnFenParser
+import com.archon.chess.puzzles.OfflinePuzzleRepository
+import com.archon.chess.puzzles.PuzzleItem
+import com.archon.chess.puzzles.PuzzleMode
+import com.archon.chess.puzzles.PuzzleRushState
+import com.archon.chess.puzzles.PuzzleSource
+import com.archon.chess.puzzles.PuzzleUiState
+import com.archon.chess.puzzles.RushVariant
 import com.archon.chess.ui.board.BoardArrow
 import com.archon.chess.ui.theme.BoardTheme
 import java.io.File
@@ -60,10 +84,12 @@ import kotlinx.coroutines.withContext
 enum class AppTab(val label: String) {
     HOME("Home"),
     PLAY("Play"),
+    PUZZLES("Puzzles"),
     OPENINGS("Openings"),
     REVIEW("Review"),
     BRAIN("Brain"),
-    ANALYZE("Analyze") // Accessed cleanly from Home / Review (keeps bottom bar spacious at 5 tabs)
+    ANALYZE("Analyze"),
+    MISTAKES("Mistakes")
 }
 
 @Immutable
@@ -81,6 +107,9 @@ data class AnalysisState(
     val openingName: String = "Starting Position",
     val openingEco: String = "",
     val explorerMoves: List<ExplorerMove> = emptyList(),
+    val onlineExplorerMoves: List<ExplorerOnlineMove> = emptyList(),
+    val onlineTablebase: TablebaseResult? = null,
+    val onlineCloudStatus: String = "",
     val syzygyStatus: String = "Not configured"
 )
 
@@ -118,12 +147,15 @@ class ArchonViewModel(application: Application) : AndroidViewModel(application) 
     private val repository = SavedGamesRepository(application)
     private val sound = SoundController(application)
     private val engine = ArchonEngine()
+    private val connectivity = ConnectivityObserver(application)
+    private val dialogueEngine = BotDialogueEngine()
 
     private var ecoTrie = EcoOpeningTrie()
     private var activeReviewEngine: GameReviewEngine = GameReviewEngine(engine, ecoTrie)
 
     private val expFile = File(application.filesDir, "archon.exp")
     private val customNnueFile = File(application.filesDir, "custom.nnue")
+    private val autoLearner = AutoLearnerEngine(application, repository, engine, expFile)
 
     private val _selectedTab = MutableStateFlow(AppTab.HOME)
     val selectedTab: StateFlow<AppTab> = _selectedTab.asStateFlow()
@@ -178,6 +210,25 @@ class ArchonViewModel(application: Application) : AndroidViewModel(application) 
     private val _analysisState = MutableStateFlow(AnalysisState())
     val analysisState: StateFlow<AnalysisState> = _analysisState.asStateFlow()
 
+    // Milestone 9: Puzzles, Play Coach, Auto-Learner, Your Mistakes
+    private val _puzzleState = MutableStateFlow(PuzzleUiState())
+    val puzzleState: StateFlow<PuzzleUiState> = _puzzleState.asStateFlow()
+
+    private val _coachState = MutableStateFlow(
+        CoachSessionState(
+            selectedCoach = COACH_PERSONAS.firstOrNull { it.id == _settings.value.selectedCoachId } ?: COACH_PERSONAS.first()
+        )
+    )
+    val coachState: StateFlow<CoachSessionState> = _coachState.asStateFlow()
+
+    private val _userMistakes = MutableStateFlow<List<UserMistakeRecord>>(emptyList())
+    val userMistakes: StateFlow<List<UserMistakeRecord>> = _userMistakes.asStateFlow()
+
+    private val _autoLearnLogs = MutableStateFlow<List<AutoLearnLogRecord>>(emptyList())
+    val autoLearnLogs: StateFlow<List<AutoLearnLogRecord>> = _autoLearnLogs.asStateFlow()
+
+    val autoLearnProgress: StateFlow<AutoLearnProgress> = autoLearner.progress
+
     // Brain, Settings & Lichess/Chess.com Auto-Learn Sync
     val nnueInfo: StateFlow<String> = engine.nnueInfo
     val expCount: StateFlow<Long> = engine.expCount
@@ -195,12 +246,22 @@ class ArchonViewModel(application: Application) : AndroidViewModel(application) 
     private var previewJob: Job? = null
     private var openingJob: Job? = null
     private var syncJob: Job? = null
+    private var coachJob: Job? = null
+    private var puzzleJob: Job? = null
+    private var rushTimerJob: Job? = null
+    private var autoLearnJob: Job? = null
+    private var onlineEnrichJob: Job? = null
     private var lastLowTimeWarnSec = -1
+    private var rushQueue: List<PuzzleItem> = emptyList()
+    private var rushIndex = 0
+    private var activeMistakeId: Long? = null
 
     init {
         sound.enabled = _settings.value.soundEnabled
         bootstrapAssetsAndStorage()
         refreshSavedGames()
+        refreshMistakesAndLogs()
+        loadInitialPuzzleAndCaches()
     }
 
     private fun bootstrapAssetsAndStorage() {
@@ -654,6 +715,7 @@ class ArchonViewModel(application: Application) : AndroidViewModel(application) 
         clockJob?.cancel()
         engine.stop()
         engine.newGame()
+        dialogueEngine.reset()
         lastLowTimeWarnSec = -1
 
         val next = PlaySessionLogic.configureBotMatch(
@@ -662,7 +724,7 @@ class ArchonViewModel(application: Application) : AndroidViewModel(application) 
             sidePref = sidePref,
             timeControl = timeControl,
             randomWhite = Random.nextBoolean()
-        )
+        ).copy(botSpeech = dialogueEngine.say(bot.id, DialogueTrigger.GAME_START))
         _playState.value = next
         _selectedTab.value = AppTab.PLAY
         startClockLoop()
@@ -859,7 +921,27 @@ class ArchonViewModel(application: Application) : AndroidViewModel(application) 
                 } else current.liveEvalWhite
 
                 val outcome = PlaySessionLogic.applyEngineMove(current, searchRes.bestMoveUci)
-                _playState.value = outcome.state.copy(liveEvalWhite = whiteEval)
+                val finalState = if (isBots && outcome.accepted && outcome.move != null) {
+                    val openingName = ecoTrie.findOpening(outcome.state.movesUci)?.name
+                    val trig = dialogueEngine.classifyMoveTrigger(
+                        before = current.position,
+                        move = outcome.move,
+                        isBotMove = true,
+                        isCheck = outcome.givesCheck,
+                        botClockMs = if (current.playerColor == Color.WHITE) outcome.state.blackTimeMs else outcome.state.whiteTimeMs,
+                        openingName = openingName,
+                        plyCount = outcome.state.movesUci.size
+                    )
+                    val line = dialogueEngine.say(current.activeBot.id, trig, openingName)
+                    outcome.state.copy(
+                        liveEvalWhite = whiteEval,
+                        botSpeech = line,
+                        botSpeechId = outcome.state.botSpeechId + 1
+                    )
+                } else {
+                    outcome.state.copy(liveEvalWhite = whiteEval)
+                }
+                _playState.value = finalState
                 if (outcome.accepted && outcome.move != null) {
                     sound.playMove(outcome.move, outcome.givesCheck)
                 }
@@ -1052,6 +1134,42 @@ class ArchonViewModel(application: Application) : AndroidViewModel(application) 
     // -------------------------------------------------------------------------
     fun setOpeningSide(side: Color) = _openingState.update { it.copy(selectedSide = side) }
     fun setOpeningCategory(category: OpeningCategory?) = _openingState.update { it.copy(selectedCategory = category) }
+    fun setOpeningFilter(filter: OpeningFilterOption) = _openingState.update {
+        val cat = when (filter) {
+            OpeningFilterOption.OPENINGS -> OpeningCategory.OPENING
+            OpeningFilterOption.GAMBITS -> OpeningCategory.GAMBIT
+            OpeningFilterOption.TRAPS -> OpeningCategory.TRAP
+            else -> null
+        }
+        it.copy(selectedFilter = filter, selectedCategory = cat)
+    }
+    fun setOpeningSearchQuery(query: String) = _openingState.update { it.copy(searchQuery = query) }
+    fun searchEcoBook(query: String, maxResults: Int = 12): List<EcoEntry> = ecoTrie.searchByQuery(query, maxResults)
+    fun openEcoEntryInAnalysis(entry: EcoEntry) {
+        stopAnalysis()
+        var pos = ChessPosition.startpos()
+        val uciList = ArrayList<String>(entry.movesUci.size)
+        val sanList = ArrayList<String>(entry.movesUci.size)
+        for (u in entry.movesUci) {
+            val mv = pos.parseUci(u) ?: break
+            sanList.add(pos.toSan(mv))
+            uciList.add(mv.toUci())
+            pos = pos.makeMoveCopy(mv)
+        }
+        _analysisState.update {
+            it.copy(
+                startFen = STARTPOS_FEN,
+                position = pos,
+                movesUci = uciList,
+                movesSan = sanList,
+                lines = emptyList(),
+                userArrows = emptyList()
+            )
+        }
+        updateAnalysisOpening()
+        _selectedTab.value = AppTab.ANALYZE
+        startAnalysis()
+    }
     fun setOpeningMode(mode: OpeningMode) {
         openingJob?.cancel()
         _openingState.update {
@@ -1419,18 +1537,47 @@ class ArchonViewModel(application: Application) : AndroidViewModel(application) 
 
     private fun updateAnalysisOpening() {
         val st = _analysisState.value
+        val fen = st.position.toFen()
         if (st.startFen != STARTPOS_FEN) {
-            _analysisState.update { it.copy(openingName = "Custom Position", openingEco = "", explorerMoves = emptyList()) }
-            return
+            _analysisState.update { it.copy(openingName = "Custom Position", openingEco = "", explorerMoves = emptyList(), onlineExplorerMoves = emptyList(), onlineTablebase = null) }
+        } else {
+            val entry = ecoTrie.findOpening(st.movesUci)
+            val cont = ecoTrie.continuations(st.movesUci, maxResults = 8)
+            _analysisState.update {
+                it.copy(
+                    openingName = entry?.name ?: if (st.movesUci.isEmpty()) "Starting Position" else "Out of Book",
+                    openingEco = entry?.eco ?: "",
+                    explorerMoves = cont,
+                    onlineExplorerMoves = emptyList(),
+                    onlineTablebase = null,
+                    onlineCloudStatus = ""
+                )
+            }
         }
-        val entry = ecoTrie.findOpening(st.movesUci)
-        val cont = ecoTrie.continuations(st.movesUci, maxResults = 8)
-        _analysisState.update {
-            it.copy(
-                openingName = entry?.name ?: if (st.movesUci.isEmpty()) "Starting Position" else "Out of Book",
-                openingEco = entry?.eco ?: "",
-                explorerMoves = cont
-            )
+        // Optional hybrid online enrichment when connected (graceful offline fallback)
+        onlineEnrichJob?.cancel()
+        if (!connectivity.checkOnlineNow()) return
+        val s = _settings.value
+        val pieces = st.position.pieceCount()
+        onlineEnrichJob = viewModelScope.launch {
+            if (pieces <= 7) {
+                val tb = OnlineChessHub.fetchLichessTablebase(fen)
+                if (tb != null && _analysisState.value.position.toFen() == fen) {
+                    _analysisState.update { it.copy(onlineTablebase = tb) }
+                }
+            }
+            if (s.lichessToken.isNotBlank() && st.movesUci.size <= 24) {
+                val onlineMoves = OnlineChessHub.fetchLichessExplorer(fen, masters = false, token = s.lichessToken)
+                if (!onlineMoves.isNullOrEmpty() && _analysisState.value.position.toFen() == fen) {
+                    _analysisState.update { it.copy(onlineExplorerMoves = onlineMoves) }
+                }
+            }
+            if (s.cloudEvalEnabled) {
+                val cloud = OnlineChessHub.fetchLichessCloudEval(fen, _analysisState.value.multiPv)
+                if (cloud != null && _analysisState.value.position.toFen() == fen) {
+                    _analysisState.update { it.copy(onlineCloudStatus = "Cloud d${cloud.depth}") }
+                }
+            }
         }
     }
 
@@ -1480,12 +1627,21 @@ class ArchonViewModel(application: Application) : AndroidViewModel(application) 
                     }
                     is ImportResult.Success -> {
                         val games = res.games
+                        val metas = res.metas
                         if (games.isEmpty()) {
                             _syncProgress.value = OnlineSyncProgress(running = false, error = "No public games found for $username.")
                             return@launch
                         }
                         var totalLearned = 0
+                        var newMistakesLogged = 0
                         games.forEachIndexed { idx, g ->
+                            val meta = metas.getOrNull(idx)
+                            val gameKey = meta?.gameKey ?: OnlineChessHub.buildGameKey(g, platform.name.lowercase())
+                            val playedAtMs = meta?.playedAtMs ?: System.currentTimeMillis()
+                            if (withContext(Dispatchers.IO) { repository.isGameSeen("sync_$gameKey") }) {
+                                return@forEachIndexed
+                            }
+
                             _syncProgress.value = OnlineSyncProgress(
                                 running = true,
                                 currentGame = idx + 1,
@@ -1495,6 +1651,11 @@ class ArchonViewModel(application: Application) : AndroidViewModel(application) 
                             )
                             val userIsWhite = g.white.equals(username, ignoreCase = true)
                             val userIsBlack = g.black.equals(username, ignoreCase = true)
+                            val opponent = if (userIsWhite) g.black else g.white
+                            val userSide = if (userIsBlack && !userIsWhite) Color.BLACK else Color.WHITE
+                            val opening = ecoTrie.findOpening(g.uciMoves)
+                            val timeClass = MistakeTimeFormatter.inferTimeClass(g.headers)
+
                             var gameLearned = 0
                             if (userIsWhite || !userIsBlack) {
                                 gameLearned += engine.teachFromGame(g.startFen, g.uciMoves, Color.WHITE, dropThresholdCp = 150, researchDepth = 7)
@@ -1503,14 +1664,64 @@ class ArchonViewModel(application: Application) : AndroidViewModel(application) 
                                 gameLearned += engine.teachFromGame(g.startFen, g.uciMoves, Color.BLACK, dropThresholdCp = 150, researchDepth = 7)
                             }
                             totalLearned += gameLearned
+
+                            // Fast 2-pass triage logging exact user mistakes w/ local clock & time-trouble tag
+                            var prevEvalCp: Int? = null
+                            for ((ply, pm) in g.moves.withIndex()) {
+                                val parsedServerCp = pm.evalHintText?.let { ev ->
+                                    if (ev.startsWith("#")) (if (ev.startsWith("#-")) -2500 else 2500)
+                                    else ev.toDoubleOrNull()?.let { (it * 100).toInt() }
+                                }
+                                if (pm.side == userSide && prevEvalCp != null && parsedServerCp != null) {
+                                    val drop = if (pm.side == Color.WHITE) prevEvalCp - parsedServerCp else parsedServerCp - prevEvalCp
+                                    if (drop >= 150) {
+                                        val bestRes = engine.analyze(pm.fenBefore, emptyList(), depth = 7, multiPv = 1)
+                                        val beforePos = ChessPosition.fromFen(pm.fenBefore)
+                                        val bestSan = beforePos?.parseUci(bestRes.bestMoveUci)?.let { beforePos.toSan(it) } ?: bestRes.bestMoveUci
+                                        val remSec = MistakeTimeFormatter.parseClockSeconds(pm.clockText)
+                                        val phase = when {
+                                            ply < 20 -> "Opening"
+                                            ply < 56 -> "Middlegame"
+                                            else -> "Endgame"
+                                        }
+                                        val inserted = withContext(Dispatchers.IO) {
+                                            repository.insertMistake(
+                                                UserMistakeRecord(
+                                                    gameKey = gameKey,
+                                                    platform = platform.label,
+                                                    opponent = opponent,
+                                                    timeClass = timeClass,
+                                                    playedAtMs = playedAtMs,
+                                                    remainingClockSec = remSec,
+                                                    timeTroubleTag = MistakeTimeFormatter.classifyTimeTrouble(remSec),
+                                                    phase = phase,
+                                                    eco = opening?.eco ?: "",
+                                                    openingName = opening?.name ?: "",
+                                                    motif = if (remSec != null && remSec < 30) "Clock Pressure" else "Tactic",
+                                                    fenBefore = pm.fenBefore,
+                                                    playedUci = pm.uci,
+                                                    playedSan = pm.san,
+                                                    bestUci = bestRes.bestMoveUci,
+                                                    bestSan = bestSan,
+                                                    cpDrop = drop
+                                                )
+                                            )
+                                        }
+                                        if (inserted > 0) newMistakesLogged++
+                                    }
+                                }
+                                if (parsedServerCp != null) prevEvalCp = parsedServerCp
+                            }
+
                             withContext(Dispatchers.IO) {
+                                repository.markGameSeen("sync_$gameKey", platform.label)
                                 repository.insert(
                                     SavedGameRecord(
                                         title = g.summaryTitle,
                                         white = g.white,
                                         black = g.black,
                                         result = g.result,
-                                        opening = ecoTrie.findOpening(g.uciMoves)?.name ?: "",
+                                        opening = opening?.name ?: "",
                                         pgn = g.rawPgn,
                                         source = "${platform.label} Sync",
                                         mistakeCount = gameLearned,
@@ -1521,12 +1732,13 @@ class ArchonViewModel(application: Application) : AndroidViewModel(application) 
                         }
                         engine.saveExpFile(expFile.absolutePath)
                         refreshSavedGames()
+                        refreshMistakesAndLogs()
                         _syncProgress.value = OnlineSyncProgress(
                             running = false,
                             currentGame = games.size,
                             totalGames = games.size,
                             learnedCount = totalLearned,
-                            statusText = "Done! Learned $totalLearned corrections from ${games.size} games."
+                            statusText = "Done! +$totalLearned corrections & $newMistakesLogged drillable mistakes logged."
                         )
                         postBanner("Synced ${games.size} games — learned $totalLearned mistakes!")
                     }
@@ -1538,6 +1750,605 @@ class ArchonViewModel(application: Application) : AndroidViewModel(application) 
             } finally {
                 _brainBusy.value = false
             }
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // Milestone 9: Puzzles Hub (Offline + Live Daily + Rush + Mistake Drills)
+    // -------------------------------------------------------------------------
+    private fun refreshMistakesAndLogs() {
+        viewModelScope.launch(Dispatchers.IO) {
+            _userMistakes.value = repository.getAllMistakes()
+            _autoLearnLogs.value = repository.getAutoLearnLogs()
+        }
+    }
+
+    private fun loadInitialPuzzleAndCaches() {
+        viewModelScope.launch(Dispatchers.IO) {
+            val liCached = repository.getLatestCachedPuzzle(PuzzleSource.LICHESS_DAILY)
+            val ccCached = repository.getLatestCachedPuzzle(PuzzleSource.CHESS_COM_DAILY)
+            val first = OfflinePuzzleRepository.pickForRating(_settings.value.puzzleElo, _settings.value.solvedPuzzleIds)
+            withContext(Dispatchers.Main) {
+                _puzzleState.value = PuzzleUiState(
+                    activePuzzle = first,
+                    position = ChessPosition.fromFen(first.fen) ?: ChessPosition.startpos(),
+                    lichessDaily = liCached,
+                    chessComDaily = ccCached,
+                    feedback = "Find the winning move (${first.themes.joinToString(", ")})."
+                )
+            }
+        }
+    }
+
+    fun openDailyPuzzles() {
+        selectPuzzleMode(PuzzleMode.DAILY)
+        selectTab(AppTab.PUZZLES)
+        if (_puzzleState.value.lichessDaily == null || _puzzleState.value.chessComDaily == null) {
+            refreshDailyPuzzles()
+        }
+    }
+
+    fun selectPuzzleMode(mode: PuzzleMode) {
+        rushTimerJob?.cancel()
+        val s = _settings.value
+        when (mode) {
+            PuzzleMode.RATED -> {
+                val p = OfflinePuzzleRepository.pickForRating(s.puzzleElo, s.solvedPuzzleIds, _puzzleState.value.selectedTheme)
+                loadPuzzle(p, PuzzleMode.RATED)
+            }
+            PuzzleMode.RUSH -> {
+                _puzzleState.update { it.copy(mode = PuzzleMode.RUSH, rush = PuzzleRushState(variant = it.rush.variant), feedback = "Tap Start Rush to race the clock!") }
+            }
+            PuzzleMode.DAILY -> {
+                val existing = _puzzleState.value.lichessDaily ?: _puzzleState.value.chessComDaily
+                if (existing != null) loadPuzzle(existing, PuzzleMode.DAILY)
+                else {
+                    _puzzleState.update { it.copy(mode = PuzzleMode.DAILY, feedback = "Tap Refresh Daily to fetch today's Lichess & Chess.com puzzles.") }
+                }
+            }
+            PuzzleMode.MISTAKES -> {
+                val drills = _userMistakes.value.map { m ->
+                    PuzzleItem(
+                        id = "mistake_${m.id}",
+                        title = "vs ${m.opponent} (${m.playedSan} → ${m.bestSan})",
+                        fen = m.fenBefore,
+                        solutionUci = listOf(m.bestUci),
+                        rating = (1000 + m.cpDrop).coerceIn(800, 2200),
+                        themes = listOfNotNull("Mistake", m.phase, m.motif.takeIf { it.isNotBlank() }),
+                        explanation = "You played ${m.playedSan} (−${m.cpDrop} cp). Best move was ${m.bestSan}.",
+                        source = PuzzleSource.MISTAKE_DRILL
+                    )
+                }
+                if (drills.isNotEmpty()) loadPuzzle(drills.first(), PuzzleMode.MISTAKES)
+                else _puzzleState.update { it.copy(mode = PuzzleMode.MISTAKES, activePuzzle = null, feedback = "No synced mistakes yet. Sync Lichess or Chess.com games in Brain!") }
+            }
+        }
+    }
+
+    fun setPuzzleTheme(theme: String) {
+        val p = OfflinePuzzleRepository.pickForRating(_settings.value.puzzleElo, _settings.value.solvedPuzzleIds, theme)
+        _puzzleState.update { it.copy(selectedTheme = theme) }
+        loadPuzzle(p, PuzzleMode.RATED)
+    }
+
+    fun loadPuzzle(item: PuzzleItem, mode: PuzzleMode = _puzzleState.value.mode) {
+        val pos = ChessPosition.fromFen(item.fen) ?: ChessPosition.startpos()
+        activeMistakeId = if (item.id.startsWith("mistake_")) item.id.removePrefix("mistake_").toLongOrNull() else null
+        _puzzleState.update {
+            it.copy(
+                mode = mode,
+                activePuzzle = item,
+                position = pos,
+                stepIndex = 0,
+                movesUci = emptyList(),
+                hintLevel = 0,
+                solved = false,
+                failedAttempt = false,
+                feedback = if (item.sideToMoveIsWhite) "White to move — find the best tactic." else "Black to move — find the best tactic."
+            )
+        }
+    }
+
+    fun nextPuzzle() {
+        val st = _puzzleState.value
+        val s = _settings.value
+        when (st.mode) {
+            PuzzleMode.RATED -> loadPuzzle(OfflinePuzzleRepository.pickForRating(s.puzzleElo, s.solvedPuzzleIds, st.selectedTheme), PuzzleMode.RATED)
+            PuzzleMode.MISTAKES -> {
+                val drills = _userMistakes.value
+                if (drills.isNotEmpty()) {
+                    val idx = drills.indexOfFirst { "mistake_${it.id}" == st.activePuzzle?.id }
+                    drillUserMistake(drills[(idx + 1) % drills.size])
+                }
+            }
+            PuzzleMode.DAILY -> {
+                val alt = if (st.activePuzzle?.id == st.lichessDaily?.id) st.chessComDaily else st.lichessDaily
+                if (alt != null) loadPuzzle(alt, PuzzleMode.DAILY) else refreshDailyPuzzles()
+            }
+            PuzzleMode.RUSH -> advanceRushPuzzle()
+        }
+    }
+
+    fun advancePuzzleHint() = _puzzleState.update { it.copy(hintLevel = (it.hintLevel + 1).coerceAtMost(2)) }
+
+    fun refreshDailyPuzzles() {
+        puzzleJob?.cancel()
+        puzzleJob = viewModelScope.launch {
+            _puzzleState.update { it.copy(dailyLoading = true, dailyError = null) }
+            val li = OnlineChessHub.fetchLichessDailyPuzzle()
+            val cc = OnlineChessHub.fetchChessComDailyPuzzle()
+            withContext(Dispatchers.IO) {
+                if (li != null) repository.cachePuzzle(li)
+                if (cc != null) repository.cachePuzzle(cc)
+            }
+            val finalLi = li ?: _puzzleState.value.lichessDaily
+            val finalCc = cc ?: _puzzleState.value.chessComDaily
+            val pick = finalLi ?: finalCc
+            _puzzleState.update {
+                it.copy(
+                    dailyLoading = false,
+                    lichessDaily = finalLi,
+                    chessComDaily = finalCc,
+                    dailyError = if (li == null && cc == null) "Offline or rate-limited — showing cached puzzles." else null
+                )
+            }
+            if (pick != null && _puzzleState.value.mode == PuzzleMode.DAILY) loadPuzzle(pick, PuzzleMode.DAILY)
+        }
+    }
+
+    fun fetchRandomChessComPuzzle() {
+        puzzleJob?.cancel()
+        puzzleJob = viewModelScope.launch {
+            _puzzleState.update { it.copy(dailyLoading = true, dailyError = null) }
+            val item = OnlineChessHub.fetchChessComRandomPuzzle()
+            if (item != null) {
+                withContext(Dispatchers.IO) { repository.cachePuzzle(item) }
+                _puzzleState.update { it.copy(dailyLoading = false) }
+                loadPuzzle(item, PuzzleMode.DAILY)
+            } else {
+                _puzzleState.update { it.copy(dailyLoading = false, dailyError = "Could not load online puzzle right now.") }
+            }
+        }
+    }
+
+    fun startPuzzleRush(variant: RushVariant) {
+        rushTimerJob?.cancel()
+        rushQueue = OfflinePuzzleRepository.rushSequence(40)
+        rushIndex = 0
+        val first = rushQueue.first()
+        _puzzleState.update {
+            it.copy(
+                mode = PuzzleMode.RUSH,
+                rush = PuzzleRushState(active = true, variant = variant, remainingSec = variant.durationSec),
+                streak = 0
+            )
+        }
+        loadPuzzle(first, PuzzleMode.RUSH)
+        if (variant.durationSec > 0) {
+            rushTimerJob = viewModelScope.launch {
+                while (_puzzleState.value.rush.active && _puzzleState.value.rush.remainingSec > 0) {
+                    delay(1000L)
+                    val left = (_puzzleState.value.rush.remainingSec - 1).coerceAtLeast(0)
+                    _puzzleState.update { it.copy(rush = it.rush.copy(remainingSec = left)) }
+                    if (left == 0) finishPuzzleRush()
+                }
+            }
+        }
+    }
+
+    private fun advanceRushPuzzle() {
+        rushIndex++
+        val next = rushQueue.getOrNull(rushIndex)
+        if (next == null) {
+            finishPuzzleRush()
+        } else {
+            loadPuzzle(next, PuzzleMode.RUSH)
+        }
+    }
+
+    private fun finishPuzzleRush() {
+        rushTimerJob?.cancel()
+        val rush = _puzzleState.value.rush
+        updateSettings { s ->
+            if (rush.variant == RushVariant.BLITZ_3MIN && rush.score > s.puzzleRushBlitzBest) s.copy(puzzleRushBlitzBest = rush.score)
+            else if (rush.variant == RushVariant.SURVIVAL_3 && rush.score > s.puzzleRushSurvivalBest) s.copy(puzzleRushSurvivalBest = rush.score)
+            else s
+        }
+        _puzzleState.update {
+            it.copy(
+                rush = it.rush.copy(active = false, finished = true),
+                feedback = "Rush finished! Score: ${rush.score} solved."
+            )
+        }
+    }
+
+    fun onPuzzleUserMove(move: ChessMove) {
+        val st = _puzzleState.value
+        val active = st.activePuzzle ?: return
+        if (st.solved || st.rush.finished) return
+        val expected = active.solutionUci.getOrNull(st.stepIndex) ?: return
+
+        if (move.toUci() == expected) {
+            val after = st.position.makeMoveCopy(move)
+            sound.playMove(move, after.inCheck())
+            val nextIdx = st.stepIndex + 1
+            if (nextIdx >= active.solutionUci.size) {
+                sound.playBrilliant()
+                val newStreak = st.streak + 1
+                if (st.mode == PuzzleMode.RATED) {
+                    val delta = (18 + (active.rating - _settings.value.puzzleElo) / 30).coerceIn(8, 36)
+                    updateSettings { s -> s.copy(puzzleElo = (s.puzzleElo + delta).coerceIn(400, 2800), solvedPuzzleIds = s.solvedPuzzleIds + active.id) }
+                }
+                activeMistakeId?.let { id ->
+                    viewModelScope.launch(Dispatchers.IO) {
+                        repository.markMistakeSolved(id)
+                        refreshMistakesAndLogs()
+                    }
+                }
+                if (st.mode == PuzzleMode.RUSH && st.rush.active) {
+                    _puzzleState.update {
+                        it.copy(
+                            position = after,
+                            movesUci = it.movesUci + move.toUci(),
+                            streak = newStreak,
+                            rush = it.rush.copy(score = it.rush.score + 1, solvedIds = it.rush.solvedIds + active.id)
+                        )
+                    }
+                    advanceRushPuzzle()
+                } else {
+                    _puzzleState.update {
+                        it.copy(
+                            position = after,
+                            movesUci = it.movesUci + move.toUci(),
+                            stepIndex = nextIdx,
+                            solved = true,
+                            failedAttempt = false,
+                            streak = newStreak,
+                            feedback = "Solved! ${active.explanation}"
+                        )
+                    }
+                }
+            } else {
+                // Auto-play opponent's forced reply and keep puzzle going!
+                val oppUci = active.solutionUci[nextIdx]
+                _puzzleState.update { it.copy(position = after, movesUci = it.movesUci + move.toUci(), stepIndex = nextIdx, feedback = "Good move! Keep calculating...") }
+                viewModelScope.launch {
+                    delay(350L)
+                    val cur = _puzzleState.value
+                    val oppMv = cur.position.parseUci(oppUci) ?: return@launch
+                    val afterOpp = cur.position.makeMoveCopy(oppMv)
+                    sound.playMove(oppMv, afterOpp.inCheck())
+                    _puzzleState.update {
+                        it.copy(
+                            position = afterOpp,
+                            movesUci = it.movesUci + oppMv.toUci(),
+                            stepIndex = nextIdx + 1,
+                            hintLevel = 0,
+                            feedback = "Find the winning follow-up!"
+                        )
+                    }
+                }
+            }
+        } else {
+            // Wrong move!
+            if (st.mode == PuzzleMode.RUSH && st.rush.active) {
+                val strikes = st.rush.strikes + 1
+                _puzzleState.update {
+                    it.copy(
+                        streak = 0,
+                        failedAttempt = true,
+                        rush = it.rush.copy(strikes = strikes, missedIds = it.rush.missedIds + active.id),
+                        feedback = "Missed! Strike $strikes/${st.rush.variant.maxStrikes}."
+                    )
+                }
+                if (strikes >= st.rush.variant.maxStrikes) finishPuzzleRush()
+                else advanceRushPuzzle()
+            } else {
+                if (st.mode == PuzzleMode.RATED && !st.failedAttempt) {
+                    updateSettings { s -> s.copy(puzzleElo = (s.puzzleElo - 14).coerceIn(400, 2800)) }
+                }
+                _puzzleState.update {
+                    it.copy(
+                        streak = 0,
+                        failedAttempt = true,
+                        feedback = "Not quite — try again or tap Hint for a clue."
+                    )
+                }
+            }
+        }
+    }
+
+    fun drillUserMistake(record: UserMistakeRecord) {
+        val item = PuzzleItem(
+            id = "mistake_${record.id}",
+            title = "vs ${record.opponent} (${record.playedSan} → ${record.bestSan})",
+            fen = record.fenBefore,
+            solutionUci = listOf(record.bestUci),
+            rating = (1000 + record.cpDrop).coerceIn(800, 2200),
+            themes = listOf("Mistake", record.phase),
+            explanation = "You played ${record.playedSan} (−${record.cpDrop} cp). Best move was ${record.bestSan}.",
+            source = PuzzleSource.MISTAKE_DRILL
+        )
+        loadPuzzle(item, PuzzleMode.MISTAKES)
+        selectTab(AppTab.PUZZLES)
+    }
+
+    // -------------------------------------------------------------------------
+    // Milestone 9: Play With Coach (6 Personas + Smart Blunder Pause + Ask Coach)
+    // -------------------------------------------------------------------------
+    fun selectCoachPersona(persona: CoachPersona) {
+        _coachState.update { it.copy(selectedCoach = persona, feedbackKey = it.feedbackKey + 1) }
+        updateSettings { it.copy(selectedCoachId = persona.id) }
+    }
+
+    fun setCoachOpponentElo(elo: Int) = _coachState.update { it.copy(opponentElo = elo.coerceIn(600, 2600)) }
+
+    fun startCoachGame(sidePref: SidePreference = SidePreference.WHITE) {
+        coachJob?.cancel()
+        engine.stop()
+        engine.newGame()
+        val color = PlaySessionLogic.resolveSidePreference(sidePref, Random.nextBoolean())
+        _coachState.update {
+            it.copy(
+                playerColor = color,
+                gameActive = true,
+                engineThinking = false,
+                position = ChessPosition.startpos(),
+                movesUci = emptyList(),
+                movesSan = emptyList(),
+                flipped = color == Color.BLACK,
+                gameResult = null,
+                resultReason = null,
+                lastFeedback = null,
+                feedbackKey = it.feedbackKey + 1,
+                blunderPausePending = false,
+                pendingRetryFen = null,
+                planAdvice = null,
+                blunderCount = 0,
+                greatCount = 0
+            )
+        }
+        if (color == Color.BLACK) triggerCoachEngineReply()
+    }
+
+    fun onCoachUserMove(move: ChessMove) {
+        val st = _coachState.value
+        if (!st.gameActive || st.engineThinking || st.blunderPausePending || st.position.sideToMove != st.playerColor) return
+        val before = st.position
+        val san = before.toSan(move)
+        val after = before.makeMoveCopy(move)
+        sound.playMove(move, after.inCheck())
+        val end = checkSimpleEnd(after)
+        _coachState.update {
+            it.copy(
+                position = after,
+                movesUci = it.movesUci + move.toUci(),
+                movesSan = it.movesSan + san,
+                planAdvice = null,
+                gameActive = end == null,
+                gameResult = end?.first,
+                resultReason = end?.second,
+                engineThinking = end == null
+            )
+        }
+        if (end != null) return
+
+        coachJob?.cancel()
+        coachJob = viewModelScope.launch {
+            try {
+                val cfg = _settings.value
+                engine.applyConfig(EngineConfig(threads = cfg.threads, hashMb = cfg.hashMb, multiPv = 2, limitStrength = false, useNnue = cfg.useNnue))
+                val preRes = engine.analyze(before.toFen(), emptyList(), depth = 7, multiPv = 2)
+                val postRes = engine.analyze(after.toFen(), emptyList(), depth = 6, multiPv = 1)
+                val evalBefore = preRes.lines.firstOrNull()?.eval ?: EvalScore(0)
+                val secondEval = preRes.lines.getOrNull(1)?.eval
+                val evalAfter = (postRes.lines.firstOrNull()?.eval ?: EvalScore(0)).negated()
+                val fb = CoachModeEngine.evaluateHumanMove(
+                    coach = st.selectedCoach,
+                    before = before,
+                    played = move,
+                    evalBeforeMover = evalBefore,
+                    evalAfterMover = evalAfter,
+                    bestMoveUci = preRes.bestMoveUci,
+                    secondBestEvalMover = secondEval
+                )
+                _coachState.update { cur ->
+                    cur.copy(
+                        lastFeedback = fb,
+                        feedbackKey = cur.feedbackKey + 1,
+                        blunderPausePending = fb.shouldPauseForRetry,
+                        pendingRetryFen = if (fb.shouldPauseForRetry) fb.preMoveFen else null,
+                        blunderCount = cur.blunderCount + if (fb.shouldPauseForRetry) 1 else 0,
+                        greatCount = cur.greatCount + if (fb.moveClass in listOf(MoveClass.GREAT, MoveClass.BRILLIANT)) 1 else 0,
+                        engineThinking = false
+                    )
+                }
+                if (!fb.shouldPauseForRetry) {
+                    triggerCoachEngineReply()
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                _coachState.update { it.copy(engineThinking = false) }
+                triggerCoachEngineReply()
+            }
+        }
+    }
+
+    fun coachRetryLastMove() {
+        val st = _coachState.value
+        val fen = st.pendingRetryFen ?: return
+        val restored = ChessPosition.fromFen(fen) ?: return
+        _coachState.update {
+            it.copy(
+                position = restored,
+                movesUci = it.movesUci.dropLast(1),
+                movesSan = it.movesSan.dropLast(1),
+                blunderPausePending = false,
+                pendingRetryFen = null,
+                planAdvice = null,
+                feedbackKey = it.feedbackKey + 1
+            )
+        }
+    }
+
+    fun coachPlayOnAfterBlunder() {
+        _coachState.update { it.copy(blunderPausePending = false, pendingRetryFen = null) }
+        triggerCoachEngineReply()
+    }
+
+    fun askCoachForPlan() {
+        val st = _coachState.value
+        if (!st.gameActive || st.engineThinking) return
+        coachJob?.cancel()
+        coachJob = viewModelScope.launch {
+            _coachState.update { it.copy(engineThinking = true) }
+            try {
+                val cfg = _settings.value
+                engine.applyConfig(EngineConfig(threads = cfg.threads, hashMb = cfg.hashMb, multiPv = 1, limitStrength = false, useNnue = cfg.useNnue))
+                val fen = st.position.toFen()
+                val best = engine.analyze(fen, emptyList(), depth = 8, multiPv = 1)
+                val flippedFen = fen.split(' ').toMutableList().let { parts ->
+                    if (parts.size >= 2) parts[1] = if (st.position.sideToMove == Color.WHITE) "b" else "w"
+                    if (parts.size >= 4) parts[3] = "-"
+                    parts.joinToString(" ")
+                }
+                val oppPos = ChessPosition.fromFen(flippedFen)
+                val oppThreat = if (oppPos != null && !oppPos.inCheck(oppPos.sideToMove.opposite())) {
+                    engine.analyze(flippedFen, emptyList(), depth = 6, multiPv = 1).bestMoveUci
+                } else null
+                val advice = CoachModeEngine.buildAskCoachAdvice(st.selectedCoach, st.position, best.bestMoveUci, oppThreat)
+                _coachState.update { it.copy(planAdvice = advice, feedbackKey = it.feedbackKey + 1) }
+            } catch (_: Exception) {
+                // Safe no-op on cancellation
+            } finally {
+                _coachState.update { it.copy(engineThinking = false) }
+            }
+        }
+    }
+
+    private fun triggerCoachEngineReply() {
+        val st = _coachState.value
+        if (!st.gameActive || st.position.sideToMove == st.playerColor) return
+        coachJob?.cancel()
+        coachJob = viewModelScope.launch {
+            _coachState.update { it.copy(engineThinking = true) }
+            try {
+                val cfg = _settings.value
+                engine.applyConfig(EngineConfig(threads = cfg.threads, hashMb = cfg.hashMb, multiPv = 1, limitStrength = st.opponentElo < 2800, uciElo = st.opponentElo, useNnue = cfg.useNnue))
+                val res = engine.analyze(STARTPOS_FEN, st.movesUci, depth = 0, movetimeMs = 500L, multiPv = 1)
+                val cur = _coachState.value
+                val mv = cur.position.parseUci(res.bestMoveUci) ?: cur.position.generateLegalMoves().firstOrNull() ?: return@launch
+                val san = cur.position.toSan(mv)
+                val after = cur.position.makeMoveCopy(mv)
+                sound.playMove(mv, after.inCheck())
+                val end = checkSimpleEnd(after)
+                _coachState.update {
+                    it.copy(
+                        position = after,
+                        movesUci = it.movesUci + mv.toUci(),
+                        movesSan = it.movesSan + san,
+                        gameActive = end == null,
+                        gameResult = end?.first,
+                        resultReason = end?.second
+                    )
+                }
+            } finally {
+                _coachState.update { it.copy(engineThinking = false) }
+            }
+        }
+    }
+
+    fun resignCoachGame() {
+        coachJob?.cancel()
+        _coachState.update {
+            it.copy(
+                gameActive = false,
+                engineThinking = false,
+                gameResult = if (it.playerColor == Color.WHITE) "0-1" else "1-0",
+                resultReason = "Session finished"
+            )
+        }
+    }
+
+    fun reviewCurrentCoachGame() {
+        val st = _coachState.value
+        if (st.movesSan.isEmpty()) return
+        val sb = StringBuilder()
+        sb.appendLine("[Event \"ARCHON Coach Session (${st.selectedCoach.name})\"]")
+        sb.appendLine("[White \"${if (st.playerColor == Color.WHITE) "You" else "Sparring (${st.opponentElo})"}\"]")
+        sb.appendLine("[Black \"${if (st.playerColor == Color.BLACK) "You" else "Sparring (${st.opponentElo})"}\"]")
+        sb.appendLine("[Result \"${st.gameResult ?: "*"}\"]")
+        sb.appendLine()
+        st.movesSan.forEachIndexed { idx, san ->
+            if (idx % 2 == 0) sb.append("${idx / 2 + 1}. ")
+            sb.append(san).append(' ')
+        }
+        sb.append(st.gameResult ?: "*")
+        PgnFenParser.detectAndParse(sb.toString()).games.firstOrNull()?.let { g ->
+            startGameReview(g, source = "Coach (${st.selectedCoach.name})")
+        }
+    }
+
+    private fun checkSimpleEnd(pos: ChessPosition): Pair<String, String>? = when {
+        pos.isCheckmate() -> (if (pos.sideToMove == Color.BLACK) "1-0" else "0-1") to "Checkmate!"
+        pos.isStalemate() -> "1/2-1/2" to "Draw by stalemate"
+        pos.isInsufficientMaterial() -> "1/2-1/2" to "Draw by insufficient material"
+        else -> null
+    }
+
+    // -------------------------------------------------------------------------
+    // Milestone 9: Autonomous Online Self-Learner ("ARCHON Auto-Learner")
+    // -------------------------------------------------------------------------
+    fun startAutoLearnNow(batchSize: Int) {
+        autoLearnJob?.cancel()
+        autoLearnJob = viewModelScope.launch {
+            _brainBusy.value = true
+            try {
+                val cfg = _settings.value
+                val outcome = autoLearner.runStudySession(batchSize = batchSize, threads = cfg.threads, hashMb = cfg.hashMb)
+                updateSettings {
+                    it.copy(
+                        lastAutoLearnSummary = outcome.summary,
+                        lastAutoLearnAtMs = System.currentTimeMillis()
+                    )
+                }
+                refreshMistakesAndLogs()
+                postBanner(outcome.summary)
+            } finally {
+                _brainBusy.value = false
+            }
+        }
+    }
+
+    fun stopAutoLearn() {
+        autoLearner.cancel()
+        autoLearnJob?.cancel()
+        _brainBusy.value = false
+    }
+
+    fun setAutoLearnWifiEnabled(enabled: Boolean) {
+        updateSettings { it.copy(autoLearnWifiEnabled = enabled) }
+        AutoLearnWorker.setScheduled(getApplication(), enabled)
+        postBanner(if (enabled) "Auto-Study scheduled on Wi-Fi (every 12h)." else "Wi-Fi Auto-Study paused.")
+    }
+
+    fun buildAutoCorpusShareIntent(): Intent? {
+        val pgn = autoLearner.corpusPgnPath()
+        if (!pgn.exists() || pgn.length() == 0L) {
+            postBanner("Run Auto-Learner 'Study Now' first to build a corpus.")
+            return null
+        }
+        val app = getApplication<Application>()
+        val dir = File(app.cacheDir, "exports").apply { mkdirs() }
+        val dst = File(dir, "archon_auto_corpus.pgn")
+        pgn.copyTo(dst, overwrite = true)
+        val uri = FileProvider.getUriForFile(app, "${app.packageName}.fileprovider", dst)
+        return Intent(Intent.ACTION_SEND).apply {
+            type = "application/x-chess-pgn"
+            putExtra(Intent.EXTRA_STREAM, uri)
+            putExtra(Intent.EXTRA_SUBJECT, "ARCHON Auto-Learned GM Corpus (Colab NNUE)")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
     }
 
@@ -1645,6 +2456,13 @@ class ArchonViewModel(application: Application) : AndroidViewModel(application) 
         clockJob?.cancel()
         openingJob?.cancel()
         syncJob?.cancel()
+        coachJob?.cancel()
+        puzzleJob?.cancel()
+        rushTimerJob?.cancel()
+        autoLearnJob?.cancel()
+        onlineEnrichJob?.cancel()
+        autoLearner.cancel()
+        connectivity.unregister()
         engine.close()
         sound.release()
     }

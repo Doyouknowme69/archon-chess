@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="96"
+    android:viewportHeight="96">
+    <!-- Judit Polgar (2730) — Fierce emerald/gold ring, sharp blazer, auburn hair -->
+    <path android:fillColor="#FF10B981" android:pathData="M48,2 A46,46 0 1,1 47.9,2 Z" />
+    <path android:pathData="M48,6 A42,42 0 1,1 47.9,6 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="radial" android:centerX="48" android:centerY="34" android:gradientRadius="46">
+                <item android:offset="0" android:color="#FF163228" />
+                <item android:offset="1" android:color="#FF0E1412" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Tailored dark blazer -->
+    <path android:fillColor="#FF1A1F28" android:pathData="M18,86 C20,66 32,60 48,60 C64,60 76,66 78,86 Z" />
+    <path android:fillColor="#FF38C985" android:pathData="M39,60 L48,77 L57,60 L53,59 L48,69 L43,59 Z" />
+    <!-- Auburn hair back -->
+    <path android:fillColor="#FF5A2A1E" android:pathData="M28,44 C28,22 68,22 68,44 L66,65 C59,60 55,58 48,58 C41,58 37,60 30,65 Z" />
+    <path android:fillColor="#FFF1C7A8" android:pathData="M34,40 C34,27 62,27 62,40 C62,52 55,58 48,58 C41,58 34,52 34,40 Z" />
+    <path android:fillColor="#FF5A2A1E" android:pathData="M32,39 C34,21 63,21 64,38 C56,30 43,30 32,39 Z" />
+    <path android:strokeColor="#FF3A1A14" android:strokeWidth="1.9" android:strokeLineCap="round" android:pathData="M37.5,38.5 L44.5,39.5" />
+    <path android:strokeColor="#FF3A1A14" android:strokeWidth="1.9" android:strokeLineCap="round" android:pathData="M58.5,38.5 L51.5,39.5" />
+    <path android:fillColor="#FF1F2A24" android:pathData="M41,42 A1.8,1.8 0 1,1 40.9,42 Z M55,42 A1.8,1.8 0 1,1 54.9,42 Z" />
+    <path android:strokeColor="#FF9A4F48" android:strokeWidth="2.0" android:strokeLineCap="round" android:fillColor="#00000000" android:pathData="M43,50.5 Q48,53 53,50" />
+    <!-- Queen crown pin -->
+    <path android:fillColor="#FFE6B85C" android:pathData="M61,72 L63,76 L67,72 L69,76 L71,72 L71,81 L61,81 Z" />
+</vector>

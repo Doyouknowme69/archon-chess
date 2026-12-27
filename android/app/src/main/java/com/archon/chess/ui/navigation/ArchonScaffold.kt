@@ -19,10 +19,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Assessment
+import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.SmartToy
-import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -47,9 +47,11 @@ import com.archon.chess.ui.screens.GameReviewScreen
 import com.archon.chess.ui.screens.HomeScreen
 import com.archon.chess.ui.screens.OpeningCoursesScreen
 import com.archon.chess.ui.screens.PlayBotsScreen
+import com.archon.chess.ui.screens.PuzzlesScreen
+import com.archon.chess.ui.screens.YourMistakesScreen
 import com.archon.chess.ui.theme.ArchonColors
 
-private val BOTTOM_TABS = listOf(AppTab.HOME, AppTab.PLAY, AppTab.OPENINGS, AppTab.REVIEW, AppTab.BRAIN)
+private val BOTTOM_TABS = listOf(AppTab.HOME, AppTab.PLAY, AppTab.PUZZLES, AppTab.OPENINGS, AppTab.REVIEW)
 
 @Composable
 fun ArchonScaffold(vm: ArchonViewModel) {
@@ -76,17 +78,18 @@ fun ArchonScaffold(vm: ArchonViewModel) {
                         val icon = when (tab) {
                             AppTab.HOME -> Icons.Rounded.Home
                             AppTab.PLAY -> Icons.Rounded.SmartToy
+                            AppTab.PUZZLES -> Icons.Rounded.Extension
                             AppTab.OPENINGS -> Icons.Rounded.MenuBook
                             AppTab.REVIEW -> Icons.Rounded.Assessment
-                            AppTab.BRAIN -> Icons.Rounded.Tune
-                            AppTab.ANALYZE -> Icons.Rounded.Home
+                            else -> Icons.Rounded.Home
                         }
-                        val isSelected = selectedTab == tab || (selectedTab == AppTab.ANALYZE && tab == AppTab.HOME)
+                        val isSelected = selectedTab == tab ||
+                            (tab == AppTab.HOME && (selectedTab == AppTab.ANALYZE || selectedTab == AppTab.BRAIN || selectedTab == AppTab.MISTAKES))
                         NavigationBarItem(
                             selected = isSelected,
                             onClick = { vm.selectTab(tab) },
                             icon = { Icon(icon, contentDescription = tab.label) },
-                            label = { Text(tab.label, fontSize = 11.sp, maxLines = 1) },
+                            label = { Text(tab.label, fontSize = 10.5.sp, maxLines = 1) },
                             colors = NavigationBarItemDefaults.colors(
                                 selectedIconColor = ArchonColors.Gold,
                                 selectedTextColor = ArchonColors.Gold,
@@ -113,10 +116,12 @@ fun ArchonScaffold(vm: ArchonViewModel) {
                 when (tab) {
                     AppTab.HOME -> HomeScreen(vm)
                     AppTab.PLAY -> PlayBotsScreen(vm)
+                    AppTab.PUZZLES -> PuzzlesScreen(vm)
                     AppTab.OPENINGS -> OpeningCoursesScreen(vm)
                     AppTab.REVIEW -> GameReviewScreen(vm)
                     AppTab.BRAIN -> BrainSettingsScreen(vm)
                     AppTab.ANALYZE -> AnalysisScreen(vm)
+                    AppTab.MISTAKES -> YourMistakesScreen(vm)
                 }
             }
         }

@@ -10,6 +10,14 @@ enum class OpeningCategory(val label: String, val pluralLabel: String) {
     TRAP("Trap", "Traps")
 }
 
+enum class OpeningFilterOption(val label: String) {
+    ALL("All"),
+    OPENINGS("Openings"),
+    GAMBITS("Gambits"),
+    TRAPS("Traps"),
+    VIRAL("Viral")
+}
+
 @Immutable
 data class OpeningStep(
     val uci: String,
@@ -34,7 +42,8 @@ data class OpeningCourse(
     val difficulty: String,
     val tagline: String,
     val accentHex: Long,
-    val lines: List<OpeningLine>
+    val lines: List<OpeningLine>,
+    val isViral: Boolean = false
 )
 
 enum class OpeningMode(val label: String) {
@@ -74,7 +83,9 @@ data class OpeningTrainerState(
     val lineCompleted: Boolean = false,
     val feedback: String = "Select an opening course to begin.",
     val selectedSide: Color = Color.WHITE,
-    val selectedCategory: OpeningCategory? = null
+    val selectedCategory: OpeningCategory? = null,
+    val selectedFilter: OpeningFilterOption = OpeningFilterOption.ALL,
+    val searchQuery: String = ""
 ) {
     val accuracyPct: Int
         get() = if (attempts == 0) 100 else ((correctAttempts * 100) / attempts)

@@ -91,6 +91,26 @@ class EcoOpeningTrie {
             }
     }
 
+    /** Instant offline search across all bundled 3,865 ECO opening names & ECO codes. */
+    fun searchByQuery(query: String, maxResults: Int = 20): List<EcoEntry> {
+        val q = query.trim().lowercase()
+        if (q.length < 2) return emptyList()
+        val matches = ArrayList<EcoEntry>(maxResults)
+        fun dfs(node: Node) {
+            if (matches.size >= maxResults) return
+            val e = node.entry
+            if (e != null && (e.name.lowercase().contains(q) || e.eco.lowercase().contains(q))) {
+                matches.add(e)
+            }
+            for (child in node.children.values) {
+                dfs(child)
+                if (matches.size >= maxResults) return
+            }
+        }
+        dfs(root)
+        return matches
+    }
+
     private fun findFirstEntry(start: Node): EcoEntry? {
         start.entry?.let { return it }
         for (child in start.children.values) {

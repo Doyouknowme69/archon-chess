@@ -120,11 +120,13 @@ fun GameReviewScreen(vm: ArchonViewModel) {
                     }
                 }
             }
-            OutlinedButton(
-                onClick = { vm.selectTab(AppTab.BRAIN) },
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)
-            ) {
-                Text("Auto-Learn Lichess / Chess.com Mistakes in Brain", fontSize = 12.sp)
+            Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { vm.selectTab(AppTab.MISTAKES) }, modifier = Modifier.weight(1f)) {
+                    Text("Your Mistakes", fontSize = 12.sp)
+                }
+                OutlinedButton(onClick = { vm.selectTab(AppTab.BRAIN) }, modifier = Modifier.weight(1f)) {
+                    Text("Auto-Learner", fontSize = 12.sp)
+                }
             }
             PasteImportPanel(vm = vm, modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp))
             return@Column

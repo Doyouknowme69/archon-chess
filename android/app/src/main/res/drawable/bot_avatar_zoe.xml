@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="96"
+    android:viewportHeight="96">
+    <!-- Zoe (850) — Bright teal ring, playful bob hair, hoodie -->
+    <path android:fillColor="#FF38BDF8" android:pathData="M48,2 A46,46 0 1,1 47.9,2 Z" />
+    <path android:pathData="M48,6 A42,42 0 1,1 47.9,6 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="radial" android:centerX="48" android:centerY="34" android:gradientRadius="46">
+                <item android:offset="0" android:color="#FF182B3A" />
+                <item android:offset="1" android:color="#FF0E1319" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:fillColor="#FF1F5D78" android:pathData="M18,86 C20,66 32,60 48,60 C64,60 76,66 78,86 Z" />
+    <path android:fillColor="#FF38BDF8" android:pathData="M38,61 L48,74 L58,61 L55,59 L48,68 L41,59 Z" />
+    <path android:fillColor="#FF8D5E41" android:pathData="M42,52 L54,52 L54,62 C50,65 46,65 42,62 Z" />
+    <path android:fillColor="#FF251A24" android:pathData="M28,44 C28,22 68,22 68,44 L66,64 C60,60 56,57 48,57 C40,57 36,60 30,64 Z" />
+    <path android:fillColor="#FFA9714E" android:pathData="M34,40 C34,27 62,27 62,40 C62,52 55,58 48,58 C41,58 34,52 34,40 Z" />
+    <path android:fillColor="#FF251A24" android:pathData="M33,38 C34,23 62,22 64,37 C56,31 44,31 33,38 Z" />
+    <path android:fillColor="#FF1E1A22" android:pathData="M41.5,42 A2.0,2.0 0 1,1 41.4,42 Z M54.5,42 A2.0,2.0 0 1,1 54.4,42 Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M42,49.5 L54,49.5 C53,54 43,54 42,49.5 Z" />
+    <!-- Bright hair clip -->
+    <path android:fillColor="#FF38BDF8" android:pathData="M56,28 L64,31 L63,34 L55,31 Z" />
+</vector>

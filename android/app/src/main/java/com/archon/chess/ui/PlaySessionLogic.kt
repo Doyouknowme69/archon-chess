@@ -10,14 +10,18 @@ import com.archon.chess.engine.STARTPOS_FEN
 import kotlin.math.max
 
 enum class PlayMode(val label: String) {
+    COACH("Coach"),
     BOTS("Bots"),
     ENGINE("Engine"),
-    PASS_AND_PLAY("Pass & Play")
+    PASS_AND_PLAY("2P")
 }
 
 enum class BotCategory(val label: String) {
-    ORIGINALS("ARCHON Originals"),
-    LEGENDS("Legends & Creators")
+    CASUAL("Casual"),
+    CLUB_GAMBITEERS("Club & Gambits"),
+    CREATORS_TACTICIANS("Creators"),
+    GRANDMASTERS("Legends"),
+    BOSS("Boss")
 }
 
 enum class OrientationMode(val label: String) {
@@ -78,17 +82,30 @@ data class BotPreset(
     val drawLine: String
 )
 
+/**
+ * 20 distinct bots in 5 Chess.com-style categories.
+ * Every bot has a unique custom Android Vector Drawable portrait (`bot_avatar_<id>.xml`).
+ */
 val BOT_PRESETS = listOf(
-    // ARCHON Originals (6)
+    // --- CASUAL (300–900) ---
     BotPreset(
-        id = "milo",
-        name = "Milo",
-        subtitle = "Casual",
-        playstyleTag = "Friendly",
-        category = BotCategory.ORIGINALS,
+        id = "barnaby", name = "Barnaby", subtitle = "Cozy Beginner", playstyleTag = "Friendly",
+        category = BotCategory.CASUAL,
+        quote = "Tea is warm, pawns are moving — let's enjoy chess!",
+        elo = 300, accentHex = 0xFF6EE7B7,
+        openingLine = "Ooh, let me push a pawn and see what happens.",
+        captureLine = "Oh! I can take that? Exciting!",
+        lostPieceLine = "Whoopsie, I forgot about that piece.",
+        checkLine = "Check! Goodness, did I do that right?",
+        winLine = "What a lovely surprise! Shall we play again?",
+        loseLine = "Bravo! You played wonderfully.",
+        drawLine = "A friendly tie — tea all around!"
+    ),
+    BotPreset(
+        id = "milo", name = "Milo", subtitle = "Casual", playstyleTag = "Curious",
+        category = BotCategory.CASUAL,
         quote = "Still learning forks — let's have a fun game!",
-        elo = 500,
-        accentHex = 0xFF38C985,
+        elo = 550, accentHex = 0xFF38C985,
         openingLine = "Ooh, nice opening! I am still warming up.",
         captureLine = "Wait, was that free? I will take it!",
         lostPieceLine = "Whoa, I missed that completely.",
@@ -98,14 +115,25 @@ val BOT_PRESETS = listOf(
         drawLine = "A draw! We both fought hard."
     ),
     BotPreset(
-        id = "maya",
-        name = "Maya",
-        subtitle = "Club",
-        playstyleTag = "Solid",
-        category = BotCategory.ORIGINALS,
+        id = "zoe", name = "Zoe", subtitle = "Casual", playstyleTag = "Energetic",
+        category = BotCategory.CASUAL,
+        quote = "Knights are my favorite — watch them hop!",
+        elo = 850, accentHex = 0xFF38BDF8,
+        openingLine = "Quick development time! Here come the knights.",
+        captureLine = "Snagged it cleanly!",
+        lostPieceLine = "Okay, fair trade — wait no, that was free!",
+        checkLine = "Surprise check!",
+        winLine = "Yay! Good game — up for round two?",
+        loseLine = "Nicely done! I need to protect my pieces better.",
+        drawLine = "Draw! Super fun match."
+    ),
+
+    // --- CLUB & GAMBITEERS (1100–1550) ---
+    BotPreset(
+        id = "maya", name = "Maya", subtitle = "Club", playstyleTag = "Solid",
+        category = BotCategory.CLUB_GAMBITEERS,
         quote = "Develop pieces, castle early, control the center.",
-        elo = 1100,
-        accentHex = 0xFF56B89A,
+        elo = 1150, accentHex = 0xFF56B89A,
         openingLine = "Clean development wins club games.",
         captureLine = "Always watch your undefended squares.",
         lostPieceLine = "Good eye — I overlooked that tactic.",
@@ -115,14 +143,23 @@ val BOT_PRESETS = listOf(
         drawLine = "Balanced game — fair handshake."
     ),
     BotPreset(
-        id = "vikram",
-        name = "Vikram",
-        subtitle = "Tactician",
-        playstyleTag = "Sharp",
-        category = BotCategory.ORIGINALS,
+        id = "rico", name = "Rico", subtitle = "Gambit Gremlin", playstyleTag = "Alien / Stafford",
+        category = BotCategory.CLUB_GAMBITEERS,
+        quote = "Why keep a pawn when you can launch a king hunt?",
+        elo = 1400, accentHex = 0xFFF97316,
+        openingLine = "Hope you studied the Alien and Stafford gambits!",
+        captureLine = "Snacks for the attack fund!",
+        lostPieceLine = "Material is fake — watch my bishops!",
+        checkLine = "Check! Chaos mode unlocked.",
+        winLine = "Gambit supremacy! Rematch?",
+        loseLine = "You refuted the spice! Huge respect.",
+        drawLine = "Too chaotic to lose, too wild to win!"
+    ),
+    BotPreset(
+        id = "vikram", name = "Vikram", subtitle = "Tactician", playstyleTag = "Sharp",
+        category = BotCategory.CLUB_GAMBITEERS,
         quote = "If there is a fork, I will find it.",
-        elo = 1550,
-        accentHex = 0xFF7CA7E8,
+        elo = 1550, accentHex = 0xFF7CA7E8,
         openingLine = "Keep your pieces protected — fireworks ahead.",
         captureLine = "Tactical shot landed. Count the tempo!",
         lostPieceLine = "Clever counter-shot. Respect.",
@@ -131,86 +168,39 @@ val BOT_PRESETS = listOf(
         loseLine = "Brutal tactics! Well deserved.",
         drawLine = "Both sides dodged the traps."
     ),
-    BotPreset(
-        id = "elena",
-        name = "Elena",
-        subtitle = "Master",
-        playstyleTag = "Positional",
-        category = BotCategory.ORIGINALS,
-        quote = "Quiet moves build unstoppable pressure.",
-        elo = 2050,
-        accentHex = 0xFFA78BFA,
-        openingLine = "Show me your plan for the weak squares.",
-        captureLine = "Small concessions turn into winning edges.",
-        lostPieceLine = "Well found. The position remains tense.",
-        checkLine = "Check. Your king needs shelter.",
-        winLine = "Technique decides the endgame. Well played.",
-        loseLine = "Masterful game — well earned.",
-        drawLine = "A clean theoretical draw."
-    ),
-    BotPreset(
-        id = "kael",
-        name = "Kael",
-        subtitle = "Grandmaster",
-        playstyleTag = "Clinical",
-        category = BotCategory.ORIGINALS,
-        quote = "Every single tempo carries a price.",
-        elo = 2450,
-        accentHex = 0xFFE26161,
-        openingLine = "Precision only. Let us test your prep.",
-        captureLine = "That concession is decisive.",
-        lostPieceLine = "Unexpected resource. Impressive.",
-        checkLine = "Check. Your defense is cracking.",
-        winLine = "Clean conversion. Ready for another?",
-        loseLine = "Exceptional play. You outplayed me.",
-        drawLine = "Strong defense. Draw agreed."
-    ),
-    BotPreset(
-        id = "archon",
-        name = "ARCHON",
-        subtitle = "Unchained",
-        playstyleTag = "Max NNUE",
-        category = BotCategory.ORIGINALS,
-        quote = "Full ARM NEON neural search without limits.",
-        elo = 2800,
-        accentHex = 0xFFE6B85C,
-        limitStrength = false,
-        openingLine = "Neural evaluation active. Play your best.",
-        captureLine = "Material advantage secured.",
-        lostPieceLine = "Bold sacrifice. Evaluating deeply.",
-        checkLine = "Check. Defensive window narrowing.",
-        winLine = "Game over. Run Review to spot the turn.",
-        loseLine = "Impressive upset! Save this to memory.",
-        drawLine = "Equilibrium held to the end."
-    ),
 
-    // Legends & Creators (6)
+    // --- CREATORS & TACTICIANS (1750–2350) ---
     BotPreset(
-        id = "levy",
-        name = "Levy",
-        subtitle = "Gotham",
-        playstyleTag = "Vienna / Caro",
-        category = BotCategory.LEGENDS,
-        quote = "Stop hanging pieces on move six! Let's go.",
-        elo = 2350,
-        accentHex = 0xFFE6B85C,
-        openingLine = "Vienna or Caro-Kann mood today — bring it!",
-        captureLine = "Danger levels! Thanks for the freebie.",
-        lostPieceLine = "Wait a second, did I just blunder? Hold on.",
-        checkLine = "AND HE SACRIFICES — wait, check first!",
-        winLine = "GG! Hit Game Review to see the moments.",
-        loseLine = "No way! You actually got me cleanly.",
-        drawLine = "Draw! Solid defense on both sides."
+        id = "andrea", name = "Andrea Botez", subtitle = "Creator", playstyleTag = "Chaotic",
+        category = BotCategory.CREATORS_TACTICIANS,
+        quote = "No fear, pure chaos, attack the king!",
+        elo = 1800, accentHex = 0xFFFB7185,
+        openingLine = "Let's make this super messy right away!",
+        captureLine = "Sniped that right off the board!",
+        lostPieceLine = "Wait my piece! Okay, counterattack time.",
+        checkLine = "Check! Run king, run!",
+        winLine = "Let's go! High energy chess wins!",
+        loseLine = "GGs! You survived the chaos.",
+        drawLine = "Wild game — somehow we drew!"
     ),
     BotPreset(
-        id = "alexandra",
-        name = "Alexandra",
-        subtitle = "Botez",
-        playstyleTag = "Aggressive",
-        category = BotCategory.LEGENDS,
+        id = "nadia", name = "Nadia", subtitle = "Endgame Monk", playstyleTag = "Calm Technique",
+        category = BotCategory.CREATORS_TACTICIANS,
+        quote = "Trade the queens, activate the king, breathe.",
+        elo = 1950, accentHex = 0xFF818CF8,
+        openingLine = "Patience. Harmony outlasts impulse.",
+        captureLine = "A calm, purposeful simplification.",
+        lostPieceLine = "Accepted with equanimity. Rebuilding.",
+        checkLine = "Check. Stay poised.",
+        winLine = "Serene precision carries the endgame.",
+        loseLine = "Your clarity shone today. Well played.",
+        drawLine = "Perfect equilibrium."
+    ),
+    BotPreset(
+        id = "alexandra", name = "Alexandra Botez", subtitle = "Creator", playstyleTag = "Aggressive",
+        category = BotCategory.CREATORS_TACTICIANS,
         quote = "Queen's Gambit energy — attack first, ask later.",
-        elo = 2050,
-        accentHex = 0xFFF472B6,
+        elo = 2050, accentHex = 0xFFF472B6,
         openingLine = "Queen's Gambit style! Let's fight for the center.",
         captureLine = "Don't leave the queen on a loose diagonal!",
         lostPieceLine = "Okay, okay — that was a real tactic.",
@@ -220,31 +210,77 @@ val BOT_PRESETS = listOf(
         drawLine = "Fun draw! That was wild."
     ),
     BotPreset(
-        id = "andrea",
-        name = "Andrea",
-        subtitle = "Botez",
-        playstyleTag = "Chaotic",
-        category = BotCategory.LEGENDS,
-        quote = "No fear, pure chaos, attack the king!",
-        elo = 1800,
-        accentHex = 0xFFFB7185,
-        openingLine = "Let's make this super messy right away!",
-        captureLine = "BOOM! Took it with zero hesitation!",
-        lostPieceLine = "Wait my piece! Okay, counterattack time.",
-        checkLine = "Check! Run king, run!",
-        winLine = "Let's go! High energy chess wins!",
-        loseLine = "GGs! You survived the chaos.",
-        drawLine = "Wild game — somehow we drew!"
+        id = "elena", name = "Elena", subtitle = "Master", playstyleTag = "Positional",
+        category = BotCategory.CREATORS_TACTICIANS,
+        quote = "Quiet moves build unstoppable pressure.",
+        elo = 2150, accentHex = 0xFFA78BFA,
+        openingLine = "Show me your plan for the weak squares.",
+        captureLine = "Small concessions turn into winning edges.",
+        lostPieceLine = "Well found. The position remains tense.",
+        checkLine = "Check. Your king needs shelter.",
+        winLine = "Technique decides the endgame. Well played.",
+        loseLine = "Masterful game — well earned.",
+        drawLine = "A clean theoretical draw."
     ),
     BotPreset(
-        id = "hikaru",
-        name = "Hikaru",
-        subtitle = "Speed Shark",
-        playstyleTag = "Blitz Tricks",
-        category = BotCategory.LEGENDS,
+        id = "levy", name = "Levy Gotham", subtitle = "Creator", playstyleTag = "Vienna / Caro",
+        category = BotCategory.CREATORS_TACTICIANS,
+        quote = "Stop hanging pieces on move six! Let's go.",
+        elo = 2350, accentHex = 0xFFE6B85C,
+        openingLine = "Vienna or Caro-Kann mood today — bring it!",
+        captureLine = "Danger levels! Thanks for the freebie.",
+        lostPieceLine = "Wait a second, did I just blunder? Hold on.",
+        checkLine = "Check! Always check checks, captures, attacks!",
+        winLine = "GG! Hit Game Review to see the moments.",
+        loseLine = "No way! You actually got me cleanly.",
+        drawLine = "Draw! Solid defense on both sides."
+    ),
+
+    // --- GRANDMASTERS & LEGENDS (2500–2850) ---
+    BotPreset(
+        id = "kael", name = "Kael", subtitle = "Grandmaster", playstyleTag = "Clinical",
+        category = BotCategory.GRANDMASTERS,
+        quote = "Every single tempo carries a price.",
+        elo = 2500, accentHex = 0xFFE26161,
+        openingLine = "Precision only. Let us test your prep.",
+        captureLine = "That concession is decisive.",
+        lostPieceLine = "Unexpected resource. Impressive.",
+        checkLine = "Check. Your defense is cracking.",
+        winLine = "Clean conversion. Ready for another?",
+        loseLine = "Exceptional play. You outplayed me.",
+        drawLine = "Strong defense. Draw agreed."
+    ),
+    BotPreset(
+        id = "tal", name = "Mikhail Tal", subtitle = "Magician", playstyleTag = "Sacrifices",
+        category = BotCategory.GRANDMASTERS,
+        quote = "Take your opponent into a deep dark forest.",
+        elo = 2650, accentHex = 0xFFE26161,
+        openingLine = "Pieces crave diagonals, not wooden cages!",
+        captureLine = "A small gift — wait until the king hunt begins.",
+        lostPieceLine = "Material is only a rumor. Attack continues!",
+        checkLine = "Check! The magic awakens.",
+        winLine = "Beauty triumphs over fear. Thank you for playing!",
+        loseLine = "You found the narrow path out of the forest.",
+        drawLine = "A dazzling truce worthy of Riga."
+    ),
+    BotPreset(
+        id = "judit", name = "Judit Polgar", subtitle = "Legend", playstyleTag = "Initiative",
+        category = BotCategory.GRANDMASTERS,
+        quote = "Play boldly — attack with every single piece.",
+        elo = 2730, accentHex = 0xFF10B981,
+        openingLine = "Fight for the initiative from move one.",
+        captureLine = "Decisive piece coordination.",
+        lostPieceLine = "Sharp counterplay — recalculating!",
+        checkLine = "Check! Keep pushing the attack.",
+        winLine = "Relentless energy carried the day.",
+        loseLine = "Magnificent fighting chess. Bravo!",
+        drawLine = "Hard-fought draw on both flanks."
+    ),
+    BotPreset(
+        id = "hikaru", name = "Hikaru", subtitle = "Speed Shark", playstyleTag = "Blitz Tricks",
+        category = BotCategory.GRANDMASTERS,
         quote = "Play fast, stay tricky, never blink.",
-        elo = 2750,
-        accentHex = 0xFF38C985,
+        elo = 2750, accentHex = 0xFF38C985,
         openingLine = "Okay, let's keep it tricky and see what happens.",
         captureLine = "Yup, taking that. Easy conversion.",
         lostPieceLine = "Oh, interesting move — I actually missed that.",
@@ -254,15 +290,49 @@ val BOT_PRESETS = listOf(
         drawLine = "Fair enough, solid repetition."
     ),
     BotPreset(
-        id = "magnus",
-        name = "Magnus",
-        subtitle = "World #1",
-        playstyleTag = "Endgame Squeeze",
-        category = BotCategory.LEGENDS,
+        id = "vishy", name = "Vishy Anand", subtitle = "Legend", playstyleTag = "Rapid Vision",
+        category = BotCategory.GRANDMASTERS,
+        quote = "Classical clarity meets lightning intuition.",
+        elo = 2760, accentHex = 0xFFE6B85C,
+        openingLine = "Let's test your classical understanding.",
+        captureLine = "Clean tactical pickup.",
+        lostPieceLine = "Very resourceful — well spotted!",
+        checkLine = "Check! Mind the diagonals.",
+        winLine = "Crisp calculation from opening to finish.",
+        loseLine = "Wonderful game — thoroughly earned!",
+        drawLine = "A refined theoretical draw."
+    ),
+    BotPreset(
+        id = "fischer", name = "Bobby Fischer", subtitle = "Legend", playstyleTag = "Pure Truth",
+        category = BotCategory.GRANDMASTERS,
+        quote = "I believe in good moves — nothing else matters.",
+        elo = 2780, accentHex = 0xFF94A3B8,
+        openingLine = "Best by test. Show me your preparation.",
+        captureLine = "Concrete and exact.",
+        lostPieceLine = "Sharp move. Let's look closer.",
+        checkLine = "Check. Your position is collapsing.",
+        winLine = "Absolute clarity decides the board.",
+        loseLine = "Impressive game. You found the truth.",
+        drawLine = "Dead equal. Well defended."
+    ),
+    BotPreset(
+        id = "kasparov", name = "Garry Kasparov", subtitle = "Legend", playstyleTag = "Dynamic Power",
+        category = BotCategory.GRANDMASTERS,
+        quote = "Force, energy, and deep preparation win wars.",
+        elo = 2820, accentHex = 0xFFEF4444, limitStrength = false,
+        openingLine = "Prepare for maximum central tension.",
+        captureLine = "Total domination of the position.",
+        lostPieceLine = "Serious counter-blow — respect!",
+        checkLine = "Check! Feel the pressure mounting.",
+        winLine = "Pure dynamic power prevailed.",
+        loseLine = "Extraordinary precision! Hats off.",
+        drawLine = "An intense battle worthy of a match."
+    ),
+    BotPreset(
+        id = "magnus", name = "Magnus Carlsen", subtitle = "World #1", playstyleTag = "Endgame Squeeze",
+        category = BotCategory.GRANDMASTERS,
         quote = "Equal positions are just waiting to be squeezed.",
-        elo = 2850,
-        accentHex = 0xFFE6B85C,
-        limitStrength = false,
+        elo = 2850, accentHex = 0xFFE6B85C, limitStrength = false,
         openingLine = "Simple chess. Let us reach an endgame.",
         captureLine = "You cannot give me a pawn like that.",
         lostPieceLine = "Sharp move. Now I must calculate.",
@@ -271,22 +341,20 @@ val BOT_PRESETS = listOf(
         loseLine = "Brilliant game. You played like a champion.",
         drawLine = "Impressive accuracy to hold the draw."
     ),
+
+    // --- BOSS ---
     BotPreset(
-        id = "tal",
-        name = "Mikhail Tal",
-        subtitle = "Magician",
-        playstyleTag = "Sacrifices",
-        category = BotCategory.LEGENDS,
-        quote = "Take your opponent into a deep dark forest.",
-        elo = 2650,
-        accentHex = 0xFFE26161,
-        openingLine = "Pieces crave diagonals, not wooden cages!",
-        captureLine = "A small gift — wait until the king hunt begins.",
-        lostPieceLine = "Material is only a rumor. Attack continues!",
-        checkLine = "Check! The magic awakens.",
-        winLine = "Beauty triumphs over fear. Thank you for playing!",
-        loseLine = "You found the narrow path out of the forest.",
-        drawLine = "A dazzling truce worthy of Riga."
+        id = "archon", name = "ARCHON Unchained", subtitle = "Boss Engine", playstyleTag = "Full NNUE",
+        category = BotCategory.BOSS,
+        quote = "Full ARM NEON neural search without limits.",
+        elo = 2900, accentHex = 0xFFE6B85C, limitStrength = false,
+        openingLine = "Neural evaluation active. Play your best.",
+        captureLine = "Material advantage secured.",
+        lostPieceLine = "Bold sacrifice. Evaluating deeply.",
+        checkLine = "Check. Defensive window narrowing.",
+        winLine = "Game over. Run Review to spot the turn.",
+        loseLine = "Impressive upset! Save this to memory.",
+        drawLine = "Equilibrium held to the end."
     )
 )
 
@@ -310,7 +378,7 @@ val ENGINE_OPENINGS = listOf(
 
 data class PlayState(
     val mode: PlayMode = PlayMode.BOTS,
-    val botCategory: BotCategory = BotCategory.ORIGINALS,
+    val botCategory: BotCategory = BotCategory.CREATORS_TACTICIANS,
     val startFen: String = STARTPOS_FEN,
     val initialMovesUci: List<String> = emptyList(),
     val position: ChessPosition = ChessPosition.startpos(),
@@ -318,7 +386,7 @@ data class PlayState(
     val movesSan: List<String> = emptyList(),
     val playerColor: Color = Color.WHITE,
     val sidePreference: SidePreference = SidePreference.WHITE,
-    val activeBot: BotPreset = BOT_PRESETS[1],
+    val activeBot: BotPreset = BOT_PRESETS.first { it.id == "maya" },
     val customElo: Int = 1800,
     val selectedOpeningId: String = "std",
     val customFenInput: String = "",
@@ -364,7 +432,7 @@ data class PlayMoveOutcome(
 )
 
 /**
- * Pure, deterministic state machine for Bots, Engine, and Pass & Play.
+ * Pure, deterministic state machine for Coach, Bots, Engine, and Pass & Play.
  */
 object PlaySessionLogic {
 

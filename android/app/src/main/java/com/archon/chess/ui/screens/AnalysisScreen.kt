@@ -250,18 +250,46 @@ fun AnalysisScreen(vm: ArchonViewModel) {
             }
         }
 
-        // Offline ECO Opening Explorer
+        // Offline ECO + Optional Online Lichess Explorer
         Card(
             colors = CardDefaults.cardColors(containerColor = ArchonColors.Surface),
             shape = RoundedCornerShape(14.dp),
             modifier = Modifier.fillMaxWidth().border(1.dp, ArchonColors.SurfaceBorder, RoundedCornerShape(14.dp))
         ) {
             Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Icon(Icons.Rounded.Book, null, tint = ArchonColors.AccentAmber, modifier = Modifier.size(16.dp))
-                    Text("Offline ECO Opening Explorer", style = MaterialTheme.typography.titleSmall)
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Icon(Icons.Rounded.Book, null, tint = ArchonColors.AccentAmber, modifier = Modifier.size(16.dp))
+                        Text(
+                            if (st.onlineExplorerMoves.isNotEmpty()) "Lichess Opening Explorer" else "Offline ECO Opening Explorer",
+                            style = MaterialTheme.typography.titleSmall
+                        )
+                    }
+                    Text(
+                        if (st.onlineCloudStatus.isNotBlank()) st.onlineCloudStatus else if (settings.lichessToken.isNotBlank()) "Online" else "Offline ECO",
+                        fontSize = 10.sp,
+                        color = ArchonColors.TextMuted
+                    )
                 }
-                if (st.explorerMoves.isEmpty()) {
+                if (st.onlineExplorerMoves.isNotEmpty()) {
+                    for (om in st.onlineExplorerMoves.take(6)) {
+                        val wPct = (om.whiteWins * 100 / om.total)
+                        val dPct = (om.draws * 100 / om.total)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(ArchonColors.SurfaceElevated)
+                                .clickable { vm.playAnalysisUci(om.uci) }
+                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(om.san, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = ArchonColors.TextPrimary)
+                            Text("W ${wPct}% • D ${dPct}% (${om.total} games)", fontSize = 11.sp, color = ArchonColors.TextSecondary)
+                        }
+                    }
+                } else if (st.explorerMoves.isEmpty()) {
                     Text("No further ECO theory lines from this position.", style = MaterialTheme.typography.bodySmall)
                 } else {
                     for (em in st.explorerMoves.take(6)) {
@@ -285,6 +313,38 @@ fun AnalysisScreen(vm: ArchonViewModel) {
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.padding(start = 8.dp)
                             )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Lichess 7-Piece Tablebase Card (auto-shows when pieces <= 7)
+        if (st.onlineTablebase != null) {
+            val tb = st.onlineTablebase!!
+            Card(
+                colors = CardDefaults.cardColors(containerColor = ArchonColors.Surface),
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.fillMaxWidth().border(1.dp, ArchonColors.Gold.copy(alpha = 0.35f), RoundedCornerShape(14.dp))
+            ) {
+                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text(
+                        "Lichess 7-Piece Tablebase • ${tb.category.uppercase()}${tb.dtz?.let { " (DTZ $it)" } ?: ""}",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = ArchonColors.Gold
+                    )
+                    for (tm in tb.topMoves.take(5)) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(ArchonColors.SurfaceElevated)
+                                .clickable { vm.playAnalysisUci(tm.uci) }
+                                .padding(horizontal = 10.dp, vertical = 5.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(tm.san, fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp, color = ArchonColors.TextPrimary)
+                            Text("${tm.category}${tm.dtz?.let { " • DTZ $it" } ?: ""}", fontSize = 11.sp, color = ArchonColors.TextSecondary)
                         }
                     }
                 }

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="96"
+    android:viewportHeight="96">
+    <!-- Barnaby (300) — Cozy sweater, round spectacles, warm smile -->
+    <path android:fillColor="#FF6EE7B7" android:pathData="M48,2 A46,46 0 1,1 47.9,2 Z" />
+    <path android:pathData="M48,6 A42,42 0 1,1 47.9,6 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="radial" android:centerX="48" android:centerY="34" android:gradientRadius="46">
+                <item android:offset="0" android:color="#FF25322C" />
+                <item android:offset="1" android:color="#FF111514" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:fillColor="#FF4F6D5A" android:pathData="M18,86 C21,67 33,60 48,60 C63,60 75,67 78,86 Z" />
+    <path android:fillColor="#FFE2D7C5" android:pathData="M39,60 L48,72 L57,60 Z" />
+    <path android:fillColor="#FFE7B997" android:pathData="M42,52 L54,52 L54,62 C50,65 46,65 42,62 Z" />
+    <path android:fillColor="#FFF6CFB2" android:pathData="M33,41 C33,27 63,27 63,41 C63,53 56,59 48,59 C40,59 33,53 33,41 Z" />
+    <path android:fillColor="#FFC8BEB0" android:pathData="M32,40 C31,26 42,20 48,21 C56,21 65,28 64,40 C60,31 50,27 36,33 C34,35 33,38 32,40 Z" />
+    <path android:fillColor="#FFC8BEB0" android:pathData="M41,49 C43,47 53,47 55,49 C52,51 44,51 41,49 Z" />
+    <path android:strokeColor="#FF8A6F4E" android:strokeWidth="2.0" android:fillColor="#18FFFFFF" android:pathData="M36,41 A5.2,5.2 0 1,1 46.4,41 A5.2,5.2 0 1,1 36,41 Z" />
+    <path android:strokeColor="#FF8A6F4E" android:strokeWidth="2.0" android:fillColor="#18FFFFFF" android:pathData="M49.6,41 A5.2,5.2 0 1,1 60,41 A5.2,5.2 0 1,1 49.6,41 Z" />
+    <path android:strokeColor="#FF8A6F4E" android:strokeWidth="1.8" android:pathData="M46.4,41 L49.6,41" />
+    <path android:fillColor="#FF2A2622" android:pathData="M41.5,41 A1.5,1.5 0 1,1 41.4,41 Z M55,41 A1.5,1.5 0 1,1 54.9,41 Z" />
+    <path android:strokeColor="#FF7A4F38" android:strokeWidth="2.0" android:strokeLineCap="round" android:fillColor="#00000000" android:pathData="M43,53 Q48,56.5 53,53" />
+    <!-- Little wooden pawn pin -->
+    <path android:fillColor="#FFE6B85C" android:pathData="M65,71 A3.5,3.5 0 1,1 64.9,71 Z M61,83 L69,83 L67.2,76 L62.8,76 Z" />
+</vector>

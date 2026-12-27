@@ -38,9 +38,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Whatshot
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
@@ -49,6 +52,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -69,6 +73,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -82,6 +87,8 @@ import com.archon.chess.engine.Squares
 import com.archon.chess.openings.OpeningCategory
 import com.archon.chess.openings.OpeningCourse
 import com.archon.chess.openings.OpeningCourseRepository
+import com.archon.chess.openings.OpeningFilterOption
+import com.archon.chess.openings.OpeningLine
 import com.archon.chess.openings.OpeningMode
 import com.archon.chess.openings.OpeningTrainerState
 import com.archon.chess.openings.PracticeRatingPreset
@@ -93,6 +100,8 @@ import com.archon.chess.ui.theme.ArchonColors
 import com.archon.chess.ui.theme.BoardTheme
 import kotlin.math.roundToInt
 
+private val STUDIO_CARD_BG = Color(0xFF161920)
+private val STUDIO_CARD_BORDER = Color(0xFF252B36)
 private val CAT_OPENING_COLOR = Color(0xFFE6B85C) // Burnished Gold
 private val CAT_GAMBIT_COLOR = Color(0xFFE5935F)  // Warm Amber/Coral
 private val CAT_TRAP_COLOR = Color(0xFF38C985)    // Soft Emerald
@@ -125,19 +134,24 @@ fun OpeningCoursesScreen(vm: ArchonViewModel) {
 
     val context = LocalContext.current
     val density = LocalDensity.current
-    val miniBoardDp = 76.dp
-    val miniSqPx = remember(density) { (with(density) { miniBoardDp.toPx() } / 8f).roundToInt().coerceAtLeast(12) }
-    // Shared pre-rasterized piece bitmaps for silky 60 FPS scrolling across all 24 mini-boards
+    val miniBoardDp = 84.dp
+    val miniSqPx = remember(density) { (with(density) { miniBoardDp.toPx() } / 8f).roundToInt().coerceAtLeast(14) }
     val miniBitmaps = remember(context, miniSqPx) { rasterizeMiniPieces(context, miniSqPx) }
 
-    val sideCourses = remember(st.selectedSide) {
-        OpeningCourseRepository.courses.filter { it.side == st.selectedSide }
-    }
-    val openingCount = sideCourses.count { it.category == OpeningCategory.OPENING }
-    val gambitCount = sideCourses.count { it.category == OpeningCategory.GAMBIT }
-    val trapCount = sideCourses.count { it.category == OpeningCategory.TRAP }
+    val sideCourses = remember(st.selectedSide) { OpeningCourseRepository.courses.filter { it.side == st.selectedSide } }
+    val featured = remember(st.selectedSide) { OpeningCourseRepository.featuredGambit(st.selectedSide) }
     val masteredTotal = OpeningCourseRepository.masteredCourseCount(settings.masteredLineIds)
     val totalCourses = OpeningCourseRepository.courses.size
+    val query = st.searchQuery.trim()
+    val ecoHits = remember(query) { if (query.length >= 2) vm.searchEcoBook(query, 12) else emptyList() }
+    val curatedHits = remember(query) {
+        if (query.length >= 2) {
+            val q = query.lowercase()
+            OpeningCourseRepository.courses.filter {
+                it.title.lowercase().contains(q) || it.eco.lowercase().contains(q) || it.tagline.lowercase().contains(q)
+            }
+        } else emptyList()
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().background(ArchonColors.Bg),
@@ -147,14 +161,10 @@ fun OpeningCoursesScreen(vm: ArchonViewModel) {
         // Editorial Summary Header
         item {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.Bottom
-                ) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
                     Column {
                         Text("Openings", style = MaterialTheme.typography.headlineSmall)
-                        Text("Repertoire, gambits & famous traps", style = MaterialTheme.typography.bodySmall)
+                        Text("36 curated courses • 3,865 ECO lines", style = MaterialTheme.typography.bodySmall)
                     }
                     Text(
                         "$masteredTotal / $totalCourses Mastered",
@@ -172,87 +182,137 @@ fun OpeningCoursesScreen(vm: ArchonViewModel) {
             }
         }
 
-        // Segmented Pill: Openings for White | Openings for Black
+        // Universal Offline + Online ECO Search Bar
+        item {
+            OutlinedTextField(
+                value = st.searchQuery,
+                onValueChange = vm::setOpeningSearchQuery,
+                placeholder = { Text("Search Alien, Stafford, Caro-Kann, ECO…", fontSize = 12.5.sp) },
+                leadingIcon = { Icon(Icons.Rounded.Search, null, tint = ArchonColors.TextMuted, modifier = Modifier.size(18.dp)) },
+                trailingIcon = {
+                    if (st.searchQuery.isNotEmpty()) {
+                        IconButton(onClick = { vm.setOpeningSearchQuery("") }) {
+                            Icon(Icons.Rounded.Close, "Clear", tint = ArchonColors.TextMuted, modifier = Modifier.size(16.dp))
+                        }
+                    }
+                },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp)
+            )
+        }
+
+        // Instant Search Results (Curated + 3,865 ECO Book)
+        if (query.length >= 2) {
+            if (curatedHits.isEmpty() && ecoHits.isEmpty()) {
+                item {
+                    Text("No courses or ECO lines matched '$query'.", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 8.dp))
+                }
+            } else {
+                if (curatedHits.isNotEmpty()) {
+                    item { Text("Curated Courses (${curatedHits.size})", style = MaterialTheme.typography.titleSmall) }
+                    items(curatedHits, key = { "srch_${it.id}" }) { c ->
+                        OpeningStudioCard(
+                            course = c,
+                            masteredLineIds = settings.masteredLineIds,
+                            boardTheme = settings.boardTheme,
+                            miniBitmaps = miniBitmaps,
+                            miniBoardDp = miniBoardDp,
+                            onLearn = { ln -> vm.startOpeningLine(c, ln, OpeningMode.LEARN) },
+                            onPractice = { ln -> vm.startOpeningLine(c, ln, OpeningMode.PRACTICE) }
+                        )
+                    }
+                }
+                if (ecoHits.isNotEmpty()) {
+                    item { Text("ECO Opening Book (${ecoHits.size})", style = MaterialTheme.typography.titleSmall) }
+                    items(ecoHits, key = { "${it.eco}_${it.movesUci.joinToString("")}" }) { entry ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(STUDIO_CARD_BG)
+                                .border(1.dp, STUDIO_CARD_BORDER, RoundedCornerShape(12.dp))
+                                .clickable { vm.openEcoEntryInAnalysis(entry) }
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(entry.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text("${entry.eco} • ${entry.movesUci.size} plies • Tap to analyze", style = MaterialTheme.typography.bodySmall)
+                            }
+                            Text("Explore", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = ArchonColors.Gold)
+                        }
+                    }
+                }
+            }
+            item { Spacer(Modifier.height(10.dp)) }
+            return@LazyColumn
+        }
+
+        // White | Black Segmented Pill
         item {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(14.dp))
-                    .background(ArchonColors.Surface)
-                    .border(1.dp, ArchonColors.SurfaceBorder, RoundedCornerShape(14.dp))
+                    .background(STUDIO_CARD_BG)
+                    .border(1.dp, STUDIO_CARD_BORDER, RoundedCornerShape(14.dp))
                     .padding(4.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                SideSegmentButton(
-                    label = "Openings for White",
-                    isWhite = true,
-                    selected = st.selectedSide == ChessColor.WHITE,
-                    onClick = { vm.setOpeningSide(ChessColor.WHITE) },
-                    modifier = Modifier.weight(1f)
-                )
-                SideSegmentButton(
-                    label = "Openings for Black",
-                    isWhite = false,
-                    selected = st.selectedSide == ChessColor.BLACK,
-                    onClick = { vm.setOpeningSide(ChessColor.BLACK) },
-                    modifier = Modifier.weight(1f)
-                )
+                SideSegmentButton("Openings for White", true, st.selectedSide == ChessColor.WHITE, { vm.setOpeningSide(ChessColor.WHITE) }, Modifier.weight(1f))
+                SideSegmentButton("Openings for Black", false, st.selectedSide == ChessColor.BLACK, { vm.setOpeningSide(ChessColor.BLACK) }, Modifier.weight(1f))
             }
         }
 
-        // Category Filter Chips with live counts
+        // Sleek Horizontal Filter Chips: All | Openings | Gambits | Traps | Viral
         item {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                item {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                items(OpeningFilterOption.entries) { opt ->
+                    val count = OpeningCourseRepository.filterCourses(st.selectedSide, opt).size
                     FilterChip(
-                        selected = st.selectedCategory == null,
-                        onClick = { vm.setOpeningCategory(null) },
-                        label = { Text("All (${sideCourses.size})", fontSize = 12.sp) }
-                    )
-                }
-                item {
-                    FilterChip(
-                        selected = st.selectedCategory == OpeningCategory.OPENING,
-                        onClick = { vm.setOpeningCategory(OpeningCategory.OPENING) },
-                        label = { Text("Openings ($openingCount)", fontSize = 12.sp) }
-                    )
-                }
-                item {
-                    FilterChip(
-                        selected = st.selectedCategory == OpeningCategory.GAMBIT,
-                        onClick = { vm.setOpeningCategory(OpeningCategory.GAMBIT) },
-                        label = { Text("Gambits ($gambitCount)", fontSize = 12.sp) }
-                    )
-                }
-                item {
-                    FilterChip(
-                        selected = st.selectedCategory == OpeningCategory.TRAP,
-                        onClick = { vm.setOpeningCategory(OpeningCategory.TRAP) },
-                        label = { Text("Traps ($trapCount)", fontSize = 12.sp) }
+                        selected = st.selectedFilter == opt,
+                        onClick = { vm.setOpeningFilter(opt) },
+                        label = { Text("${opt.label} ($count)", fontSize = 11.5.sp) }
                     )
                 }
             }
         }
 
-        // Smooth animated course list on side / category switch
+        // Featured Gambit Hero Card (Alien Gambit for White, Stafford Gambit for Black)
+        if (st.selectedFilter == OpeningFilterOption.ALL || st.selectedFilter == OpeningFilterOption.GAMBITS || st.selectedFilter == OpeningFilterOption.VIRAL) {
+            item {
+                FeaturedGambitHeroCard(
+                    course = featured,
+                    boardTheme = settings.boardTheme,
+                    miniBitmaps = miniBitmaps,
+                    onLearn = { vm.startOpeningLine(featured, featured.lines.first(), OpeningMode.LEARN) },
+                    onPractice = { vm.startOpeningLine(featured, featured.lines.first(), OpeningMode.PRACTICE) }
+                )
+            }
+        }
+
+        // Smooth filtered list
         item {
             AnimatedContent(
-                targetState = st.selectedSide to st.selectedCategory,
+                targetState = st.selectedSide to st.selectedFilter,
                 transitionSpec = {
                     (fadeIn(spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)) +
                         slideInVertically(tween(180)) { it / 28 })
                         .togetherWith(fadeOut(tween(110)))
                 },
-                label = "openingFilterList"
-            ) { (side, cat) ->
-                val list = remember(side, cat) { OpeningCourseRepository.filterCourses(side, cat) }
+                label = "openingStudioFilter"
+            ) { (side, filter) ->
+                val list = remember(side, filter) { OpeningCourseRepository.filterCourses(side, filter) }
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     for (c in list) {
-                        OpeningCourseCard(
+                        OpeningStudioCard(
                             course = c,
                             masteredLineIds = settings.masteredLineIds,
                             boardTheme = settings.boardTheme,
                             miniBitmaps = miniBitmaps,
+                            miniBoardDp = miniBoardDp,
                             onLearn = { ln -> vm.startOpeningLine(c, ln, OpeningMode.LEARN) },
                             onPractice = { ln -> vm.startOpeningLine(c, ln, OpeningMode.PRACTICE) }
                         )
@@ -261,6 +321,57 @@ fun OpeningCoursesScreen(vm: ArchonViewModel) {
             }
         }
         item { Spacer(Modifier.height(10.dp)) }
+    }
+}
+
+@Composable
+private fun FeaturedGambitHeroCard(
+    course: OpeningCourse,
+    boardTheme: BoardTheme,
+    miniBitmaps: Array<ImageBitmap?>,
+    onLearn: () -> Unit,
+    onPractice: () -> Unit
+) {
+    val (pos, lastUci) = remember(course.id) { OpeningCourseRepository.keyPreviewPosition(course) }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(STUDIO_CARD_BG)
+            .border(1.dp, CAT_GAMBIT_COLOR.copy(alpha = 0.4f), RoundedCornerShape(18.dp))
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Icon(Icons.Rounded.Whatshot, null, tint = CAT_GAMBIT_COLOR, modifier = Modifier.size(16.dp))
+            Text(
+                "FEATURED ${if (course.side == ChessColor.WHITE) "WHITE" else "BLACK"} GAMBIT • ${course.eco}",
+                fontSize = 10.5.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.7.sp,
+                color = CAT_GAMBIT_COLOR
+            )
+        }
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            MiniBoardThumbnail(pos, lastUci, course.side == ChessColor.BLACK, boardTheme, miniBitmaps, 90.dp)
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(course.title, style = MaterialTheme.typography.titleMedium)
+                Text(course.tagline, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Row(modifier = Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = onLearn, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp), modifier = Modifier.height(34.dp)) {
+                        Text("Learn", fontSize = 12.sp, color = ArchonColors.Gold)
+                    }
+                    Button(
+                        onClick = onPractice,
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp),
+                        modifier = Modifier.height(34.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = ArchonColors.Emerald, contentColor = Color(0xFF071E13))
+                    ) {
+                        Text("Practice", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -276,11 +387,7 @@ private fun SideSegmentButton(
         modifier = modifier
             .clip(RoundedCornerShape(10.dp))
             .background(if (selected) ArchonColors.SurfaceElevated else Color.Transparent)
-            .border(
-                1.dp,
-                if (selected) ArchonColors.Gold.copy(alpha = 0.45f) else Color.Transparent,
-                RoundedCornerShape(10.dp)
-            )
+            .border(1.dp, if (selected) ArchonColors.Gold.copy(alpha = 0.45f) else Color.Transparent, RoundedCornerShape(10.dp))
             .clickable(onClick = onClick)
             .padding(vertical = 9.dp, horizontal = 8.dp),
         horizontalArrangement = Arrangement.Center,
@@ -313,132 +420,96 @@ private fun SideSegmentButton(
 }
 
 @Composable
-private fun OpeningCourseCard(
+private fun OpeningStudioCard(
     course: OpeningCourse,
     masteredLineIds: Set<String>,
     boardTheme: BoardTheme,
     miniBitmaps: Array<ImageBitmap?>,
-    onLearn: (com.archon.chess.openings.OpeningLine) -> Unit,
-    onPractice: (com.archon.chess.openings.OpeningLine) -> Unit
+    miniBoardDp: Dp,
+    onLearn: (OpeningLine) -> Unit,
+    onPractice: (OpeningLine) -> Unit
 ) {
     val catColor = categoryColor(course.category)
-    val linesDone = course.lines.count { it.id in masteredLineIds }
-    val allMastered = linesDone == course.lines.size
+    val allMastered = course.lines.all { it.id in masteredLineIds }
     val (previewPos, previewLastUci) = remember(course.id) { OpeningCourseRepository.keyPreviewPosition(course) }
     val primaryLine = course.lines.first()
 
-    GlassCard(
-        accentBorder = if (allMastered) ArchonColors.Emerald.copy(alpha = 0.42f) else ArchonColors.SurfaceBorder,
-        modifier = Modifier.fillMaxWidth()
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(STUDIO_CARD_BG)
+            .border(1.dp, if (allMastered) ArchonColors.Emerald.copy(alpha = 0.42f) else STUDIO_CARD_BORDER, RoundedCornerShape(16.dp))
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                // Static 60 FPS Mini-Chessboard Preview (flipped automatically for Black)
-                MiniBoardThumbnail(
-                    position = previewPos,
-                    lastMoveUci = previewLastUci,
-                    flipped = course.side == ChessColor.BLACK,
-                    boardTheme = boardTheme,
-                    bitmaps = miniBitmaps
-                )
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            MiniBoardThumbnail(previewPos, previewLastUci, course.side == ChessColor.BLACK, boardTheme, miniBitmaps, miniBoardDp)
 
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(
-                                course.category.label.uppercase(),
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 0.6.sp,
-                                color = catColor
-                            )
-                            Text("• ${course.eco}", fontSize = 10.5.sp, color = ArchonColors.TextMuted)
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text(
+                            course.category.label.uppercase(),
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.6.sp,
+                            color = catColor
+                        )
+                        if (course.isViral) {
+                            Text("• VIRAL", fontSize = 9.5.sp, fontWeight = FontWeight.Bold, color = CAT_GAMBIT_COLOR)
                         }
-                        if (allMastered) {
-                            Icon(Icons.Rounded.CheckCircle, "Mastered", tint = ArchonColors.Emerald, modifier = Modifier.size(16.dp))
-                        } else {
-                            Text(course.difficulty, fontSize = 10.5.sp, color = ArchonColors.TextMuted)
-                        }
+                        Text("• ${course.eco}", fontSize = 10.5.sp, color = ArchonColors.TextMuted)
                     }
-
-                    Text(
-                        course.title,
-                        style = MaterialTheme.typography.titleMedium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        course.tagline,
-                        style = MaterialTheme.typography.bodySmall,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    if (allMastered) Icon(Icons.Rounded.CheckCircle, "Mastered", tint = ArchonColors.Emerald, modifier = Modifier.size(16.dp))
+                    else Text(course.difficulty, fontSize = 10.5.sp, color = ArchonColors.TextMuted)
                 }
+
+                Text(course.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(course.tagline, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
+        }
 
-            // Primary action buttons (Learn / Practice)
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(
-                    onClick = { onLearn(primaryLine) },
-                    contentPadding = PaddingValues(vertical = 6.dp),
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.weight(1f).height(38.dp)
-                ) {
-                    Text("Learn", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = ArchonColors.Gold)
-                }
-                Button(
-                    onClick = { onPractice(primaryLine) },
-                    contentPadding = PaddingValues(vertical = 6.dp),
-                    shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = ArchonColors.Emerald, contentColor = Color(0xFF071E13)),
-                    modifier = Modifier.weight(1f).height(38.dp)
-                ) {
-                    Text("Practice", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
-                }
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(
+                onClick = { onLearn(primaryLine) },
+                contentPadding = PaddingValues(vertical = 5.dp),
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.weight(1f).height(36.dp)
+            ) {
+                Text("Learn", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = ArchonColors.Gold)
             }
+            Button(
+                onClick = { onPractice(primaryLine) },
+                contentPadding = PaddingValues(vertical = 5.dp),
+                shape = RoundedCornerShape(10.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = ArchonColors.Emerald, contentColor = Color(0xFF071E13)),
+                modifier = Modifier.weight(1f).height(36.dp)
+            ) {
+                Text("Practice", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
 
-            // Additional variations when a course has 2+ lines
-            if (course.lines.size > 1) {
-                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    for (ln in course.lines.drop(1)) {
-                        val done = ln.id in masteredLineIds
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(9.dp))
-                                .background(ArchonColors.SurfaceElevated)
-                                .padding(horizontal = 10.dp, vertical = 7.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                if (done) Icon(Icons.Rounded.CheckCircle, null, tint = ArchonColors.Emerald, modifier = Modifier.size(13.dp))
-                                Text(ln.title, fontSize = 12.sp, color = ArchonColors.TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            }
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text(
-                                    "Learn",
-                                    fontSize = 11.5.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = ArchonColors.Gold,
-                                    modifier = Modifier.clickable { onLearn(ln) }
-                                )
-                                Text(
-                                    "Practice",
-                                    fontSize = 11.5.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = ArchonColors.Emerald,
-                                    modifier = Modifier.clickable { onPractice(ln) }
-                                )
-                            }
+        if (course.lines.size > 1) {
+            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                for (ln in course.lines.drop(1)) {
+                    val done = ln.id in masteredLineIds
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(9.dp))
+                            .background(ArchonColors.SurfaceElevated)
+                            .padding(horizontal = 10.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            if (done) Icon(Icons.Rounded.CheckCircle, null, tint = ArchonColors.Emerald, modifier = Modifier.size(13.dp))
+                            Text(ln.title, fontSize = 12.sp, color = ArchonColors.TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text("Learn", fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = ArchonColors.Gold, modifier = Modifier.clickable { onLearn(ln) })
+                            Text("Practice", fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = ArchonColors.Emerald, modifier = Modifier.clickable { onPractice(ln) })
                         }
                     }
                 }
@@ -453,16 +524,17 @@ private fun MiniBoardThumbnail(
     lastMoveUci: String?,
     flipped: Boolean,
     boardTheme: BoardTheme,
-    bitmaps: Array<ImageBitmap?>
+    bitmaps: Array<ImageBitmap?>,
+    boardDp: Dp
 ) {
     val lastFrom = remember(lastMoveUci) { lastMoveUci?.takeIf { it.length >= 4 }?.let { Squares.parse(it.substring(0, 2)) } ?: Squares.NONE }
     val lastTo = remember(lastMoveUci) { lastMoveUci?.takeIf { it.length >= 4 }?.let { Squares.parse(it.substring(2, 4)) } ?: Squares.NONE }
 
     Canvas(
         modifier = Modifier
-            .size(76.dp)
-            .clip(RoundedCornerShape(8.dp))
-            .border(1.dp, ArchonColors.SurfaceBorderStrong, RoundedCornerShape(8.dp))
+            .size(boardDp)
+            .clip(RoundedCornerShape(9.dp))
+            .border(1.dp, ArchonColors.SurfaceBorderStrong, RoundedCornerShape(9.dp))
     ) {
         val sqSize = size.width / 8f
         val sqInt = sqSize.roundToInt().coerceAtLeast(1)
@@ -485,12 +557,7 @@ private fun MiniBoardThumbnail(
                 drawRect(color = bg, topLeft = Offset(x, y), size = drawSq)
                 val p = position.pieceAt(sq) ?: continue
                 val bmp = bitmaps[(if (p.color == ChessColor.WHITE) 0 else 6) + p.type.code] ?: continue
-                drawImage(
-                    image = bmp,
-                    dstOffset = IntOffset(x.roundToInt(), y.roundToInt()),
-                    dstSize = IntSize(sqInt, sqInt),
-                    filterQuality = FilterQuality.Low
-                )
+                drawImage(image = bmp, dstOffset = IntOffset(x.roundToInt(), y.roundToInt()), dstSize = IntSize(sqInt, sqInt), filterQuality = FilterQuality.Low)
             }
         }
     }
@@ -498,7 +565,7 @@ private fun MiniBoardThumbnail(
 
 private fun rasterizeMiniPieces(context: Context, px: Int): Array<ImageBitmap?> {
     val out = arrayOfNulls<ImageBitmap>(12)
-    val safePx = px.coerceIn(12, 64)
+    val safePx = px.coerceIn(14, 64)
     val map = mapOf(
         Piece(ChessColor.WHITE, PieceType.PAWN) to R.drawable.piece_wp,
         Piece(ChessColor.WHITE, PieceType.KNIGHT) to R.drawable.piece_wn,
@@ -535,19 +602,13 @@ private fun OpeningTrainerView(
     vm: ArchonViewModel
 ) {
     val line = st.activeLine ?: return
-    val nextExpected = if (!st.sparringStarted && st.position.sideToMove == course.side) {
-        line.steps.getOrNull(st.stepIndex)
-    } else null
+    val nextExpected = if (!st.sparringStarted && st.position.sideToMove == course.side) line.steps.getOrNull(st.stepIndex) else null
     val hintFrom = if (st.showHint && nextExpected != null) Squares.parse(nextExpected.uci.substring(0, 2)) else Squares.NONE
     val hintTo = if (st.showHint && nextExpected != null) Squares.parse(nextExpected.uci.substring(2, 4)) else Squares.NONE
     val interactive = !st.engineThinking && st.position.sideToMove == course.side && (!st.lineCompleted || st.sparringStarted)
 
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(ArchonColors.Bg)
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+        modifier = Modifier.fillMaxSize().background(ArchonColors.Bg).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -564,23 +625,13 @@ private fun OpeningTrainerView(
         }
 
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
-                .background(ArchonColors.Surface)
-                .border(1.dp, ArchonColors.SurfaceBorder, RoundedCornerShape(12.dp))
-                .padding(4.dp),
+            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(STUDIO_CARD_BG).border(1.dp, STUDIO_CARD_BORDER, RoundedCornerShape(12.dp)).padding(4.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             OpeningMode.entries.forEach { m ->
                 val sel = st.mode == m
                 Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(9.dp))
-                        .background(if (sel) ArchonColors.Gold.copy(alpha = 0.16f) else Color.Transparent)
-                        .clickable { vm.setOpeningMode(m) }
-                        .padding(vertical = 7.dp),
+                    modifier = Modifier.weight(1f).clip(RoundedCornerShape(9.dp)).background(if (sel) ArchonColors.Gold.copy(alpha = 0.16f) else Color.Transparent).clickable { vm.setOpeningMode(m) }.padding(vertical = 7.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(m.label, fontSize = 13.sp, fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal, color = if (sel) ArchonColors.Gold else ArchonColors.TextSecondary)
@@ -589,17 +640,10 @@ private fun OpeningTrainerView(
         }
 
         ChessBoardCanvas(
-            position = st.position,
-            boardTheme = boardTheme,
-            flipped = course.side == ChessColor.BLACK,
-            showCoordinates = showCoords,
-            interactive = interactive,
-            hapticsEnabled = haptics,
-            lastMoveUci = st.movesUci.lastOrNull(),
-            hintFromSq = hintFrom,
-            hintToSq = hintTo,
-            onMoveAttempt = vm::onOpeningUserMove,
-            modifier = Modifier.fillMaxWidth()
+            position = st.position, boardTheme = boardTheme, flipped = course.side == ChessColor.BLACK,
+            showCoordinates = showCoords, interactive = interactive, hapticsEnabled = haptics,
+            lastMoveUci = st.movesUci.lastOrNull(), hintFromSq = hintFrom, hintToSq = hintTo,
+            onMoveAttempt = vm::onOpeningUserMove, modifier = Modifier.fillMaxWidth()
         )
 
         GlassCard(accentBorder = if (st.lineCompleted) ArchonColors.Emerald.copy(alpha = 0.5f) else ArchonColors.Gold.copy(alpha = 0.35f), modifier = Modifier.fillMaxWidth()) {
@@ -655,11 +699,7 @@ private fun OpeningTrainerView(
                             FilterChip(selected = st.practiceElo == preset.elo, onClick = { vm.setPracticeElo(preset.elo) }, label = { Text(preset.label, fontSize = 11.sp) })
                         }
                     }
-                    Slider(
-                        value = st.practiceElo.toFloat(),
-                        onValueChange = { vm.setPracticeElo(it.toInt()) },
-                        valueRange = 600f..2800f
-                    )
+                    Slider(value = st.practiceElo.toFloat(), onValueChange = { vm.setPracticeElo(it.toInt()) }, valueRange = 600f..2800f)
                 }
             }
         }

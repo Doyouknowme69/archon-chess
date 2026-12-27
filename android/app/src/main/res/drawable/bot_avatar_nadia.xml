@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="96"
+    android:viewportHeight="96">
+    <!-- Nadia "Endgame Monk" (1950) — Serene lavender/indigo aura & calm gaze -->
+    <path android:fillColor="#FF818CF8" android:pathData="M48,2 A46,46 0 1,1 47.9,2 Z" />
+    <path android:pathData="M48,6 A42,42 0 1,1 47.9,6 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="radial" android:centerX="48" android:centerY="34" android:gradientRadius="46">
+                <item android:offset="0" android:color="#FF22243A" />
+                <item android:offset="1" android:color="#FF0E1017" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Monk cloak & hood silhouette -->
+    <path android:fillColor="#FF2E324B" android:pathData="M18,86 C20,64 31,56 48,56 C65,56 76,64 78,86 Z" />
+    <path android:fillColor="#FF3B4160" android:pathData="M27,44 C27,22 69,22 69,44 L66,64 L30,64 Z" />
+    <path android:fillColor="#FFE5B899" android:pathData="M35,41 C35,28 61,28 61,41 C61,52 55,58 48,58 C41,58 35,52 35,41 Z" />
+    <path android:fillColor="#FF26222E" android:pathData="M35,38 C36,28 60,28 61,38 C55,33 41,33 35,38 Z" />
+    <!-- Serene eyes -->
+    <path android:fillColor="#FF1F2230" android:pathData="M41.5,42 A1.7,1.7 0 1,1 41.4,42 Z M54.5,42 A1.7,1.7 0 1,1 54.4,42 Z" />
+    <path android:strokeColor="#FF7A4E38" android:strokeWidth="1.8" android:strokeLineCap="round" android:fillColor="#00000000" android:pathData="M44,50.5 Q48,52.5 52,50.5" />
+    <!-- Minimalist gold king cross emblem on robe -->
+    <path android:fillColor="#FFE6B85C" android:pathData="M46.8,68 L49.2,68 L49.2,72 L53,72 L53,74.4 L49.2,74.4 L49.2,80 L46.8,80 L46.8,74.4 L43,74.4 L43,72 L46.8,72 Z" />
+</vector>

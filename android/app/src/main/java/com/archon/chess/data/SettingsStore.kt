@@ -20,7 +20,19 @@ data class UserSettings(
     val syncPlatform: String = "LICHESS",
     val syncUsername: String = "",
     val syncGameCount: Int = 10,
-    val masteredLineIds: Set<String> = emptySet()
+    val masteredLineIds: Set<String> = emptySet(),
+    // Milestone 9 additions
+    val puzzleElo: Int = 1000,
+    val puzzleRushBlitzBest: Int = 0,
+    val puzzleRushSurvivalBest: Int = 0,
+    val solvedPuzzleIds: Set<String> = emptySet(),
+    val lichessToken: String = "",
+    val cloudEvalEnabled: Boolean = false,
+    val autoLearnWifiEnabled: Boolean = false,
+    val autoLearnBatchSize: Int = 10,
+    val lastAutoLearnSummary: String = "",
+    val lastAutoLearnAtMs: Long = 0L,
+    val selectedCoachId: String = "levy"
 )
 
 class SettingsStore(context: Context) {
@@ -31,6 +43,7 @@ class SettingsStore(context: Context) {
         val themeName = prefs.getString("board_theme", BoardTheme.OBSIDIAN.name) ?: BoardTheme.OBSIDIAN.name
         val theme = BoardTheme.entries.firstOrNull { it.name == themeName } ?: BoardTheme.OBSIDIAN
         val mastered = prefs.getStringSet("mastered_lines", emptySet())?.toSet() ?: emptySet()
+        val solved = prefs.getStringSet("solved_puzzles", emptySet())?.toSet() ?: emptySet()
         return UserSettings(
             threads = prefs.getInt("threads", 2).coerceIn(1, 4),
             hashMb = prefs.getInt("hash_mb", 32).coerceIn(16, 256),
@@ -47,7 +60,18 @@ class SettingsStore(context: Context) {
             syncPlatform = prefs.getString("sync_platform", "LICHESS") ?: "LICHESS",
             syncUsername = prefs.getString("sync_username", "") ?: "",
             syncGameCount = prefs.getInt("sync_game_count", 10).coerceIn(5, 20),
-            masteredLineIds = mastered
+            masteredLineIds = mastered,
+            puzzleElo = prefs.getInt("puzzle_elo", 1000).coerceIn(400, 2800),
+            puzzleRushBlitzBest = prefs.getInt("rush_blitz_best", 0).coerceAtLeast(0),
+            puzzleRushSurvivalBest = prefs.getInt("rush_survival_best", 0).coerceAtLeast(0),
+            solvedPuzzleIds = solved,
+            lichessToken = prefs.getString("lichess_token", "") ?: "",
+            cloudEvalEnabled = prefs.getBoolean("cloud_eval_enabled", false),
+            autoLearnWifiEnabled = prefs.getBoolean("auto_learn_wifi", false),
+            autoLearnBatchSize = prefs.getInt("auto_learn_batch", 10).coerceIn(5, 20),
+            lastAutoLearnSummary = prefs.getString("last_auto_learn_summary", "") ?: "",
+            lastAutoLearnAtMs = prefs.getLong("last_auto_learn_at", 0L),
+            selectedCoachId = prefs.getString("selected_coach_id", "levy") ?: "levy"
         )
     }
 
@@ -69,6 +93,17 @@ class SettingsStore(context: Context) {
             .putString("sync_username", s.syncUsername)
             .putInt("sync_game_count", s.syncGameCount.coerceIn(5, 20))
             .putStringSet("mastered_lines", s.masteredLineIds)
+            .putInt("puzzle_elo", s.puzzleElo.coerceIn(400, 2800))
+            .putInt("rush_blitz_best", s.puzzleRushBlitzBest.coerceAtLeast(0))
+            .putInt("rush_survival_best", s.puzzleRushSurvivalBest.coerceAtLeast(0))
+            .putStringSet("solved_puzzles", s.solvedPuzzleIds)
+            .putString("lichess_token", s.lichessToken)
+            .putBoolean("cloud_eval_enabled", s.cloudEvalEnabled)
+            .putBoolean("auto_learn_wifi", s.autoLearnWifiEnabled)
+            .putInt("auto_learn_batch", s.autoLearnBatchSize.coerceIn(5, 20))
+            .putString("last_auto_learn_summary", s.lastAutoLearnSummary)
+            .putLong("last_auto_learn_at", s.lastAutoLearnAtMs)
+            .putString("selected_coach_id", s.selectedCoachId)
             .apply()
     }
 }

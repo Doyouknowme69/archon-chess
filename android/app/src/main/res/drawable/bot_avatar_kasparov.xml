@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="96"
+    android:viewportHeight="96">
+    <!-- Garry Kasparov (2820) — Intense crimson/steel ring, focused brow, strong jaw -->
+    <path android:fillColor="#FFEF4444" android:pathData="M48,2 A46,46 0 1,1 47.9,2 Z" />
+    <path android:pathData="M48,6 A42,42 0 1,1 47.9,6 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="radial" android:centerX="48" android:centerY="34" android:gradientRadius="46">
+                <item android:offset="0" android:color="#FF341A1C" />
+                <item android:offset="1" android:color="#FF101014" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:fillColor="#FF1F232B" android:pathData="M18,86 C20,66 32,60 48,60 C64,60 76,66 78,86 Z" />
+    <path android:fillColor="#FFF1F5F9" android:pathData="M40,60 L48,79 L56,60 Z" />
+    <path android:fillColor="#FFDC2626" android:pathData="M46.5,62 L49.5,62 L50.5,79 L48,82 L45.5,79 Z" />
+    <path android:fillColor="#FFE3B394" android:pathData="M42,52 L54,52 L54,62 C50,65 46,65 42,62 Z" />
+    <path android:fillColor="#FFEFC2A2" android:pathData="M33,40 C33,27 63,27 63,40 C63,52 56,58.5 48,58.5 C40,58.5 33,52 33,40 Z" />
+    <path android:fillColor="#FF2E2926" android:pathData="M32,39 C31,24 63,22 64,38 C56,31 44,31 32,39 Z" />
+    <!-- Signature furrowed intense brows -->
+    <path android:strokeColor="#FF221D1A" android:strokeWidth="2.6" android:strokeLineCap="round" android:pathData="M36.5,37.5 L45,39.8" />
+    <path android:strokeColor="#FF221D1A" android:strokeWidth="2.6" android:strokeLineCap="round" android:pathData="M59.5,37.5 L51,39.8" />
+    <path android:fillColor="#FF1C1917" android:pathData="M41,42.5 A1.8,1.8 0 1,1 40.9,42.5 Z M55,42.5 A1.8,1.8 0 1,1 54.9,42.5 Z" />
+    <path android:strokeColor="#FF7A4E38" android:strokeWidth="2.0" android:strokeLineCap="round" android:fillColor="#00000000" android:pathData="M43,51 Q48,49.2 53,51" />
+</vector>

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="96"
+    android:viewportHeight="96">
+    <!-- Bobby Fischer (2780) — Retro slate/ivory ring, tailored suit & slim tie -->
+    <path android:fillColor="#FF94A3B8" android:pathData="M48,2 A46,46 0 1,1 47.9,2 Z" />
+    <path android:pathData="M48,6 A42,42 0 1,1 47.9,6 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="radial" android:centerX="48" android:centerY="34" android:gradientRadius="46">
+                <item android:offset="0" android:color="#FF282D35" />
+                <item android:offset="1" android:color="#FF0E1014" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:fillColor="#FF20242C" android:pathData="M18,86 C20,66 32,60 48,60 C64,60 76,66 78,86 Z" />
+    <path android:fillColor="#FFE5E7EB" android:pathData="M40,60 L48,79 L56,60 Z" />
+    <path android:fillColor="#FF111318" android:pathData="M46.8,62 L49.2,62 L50,80 L48,82.5 L46,80 Z" />
+    <path android:fillColor="#FFE5B899" android:pathData="M42,52 L54,52 L54,62 C50,65 46,65 42,62 Z" />
+    <path android:fillColor="#FFF2C9AC" android:pathData="M34,40 C34,27 62,27 62,40 C62,53 55,58.5 48,58.5 C41,58.5 34,53 34,40 Z" />
+    <!-- Classic 1972 parted hair -->
+    <path android:fillColor="#FF2E2219" android:pathData="M33,39 C31,21 63,20 64,37 C58,28 45,27 36,34 C34,36 33.5,37.5 33,39 Z" />
+    <path android:strokeColor="#FF2E2219" android:strokeWidth="2.0" android:strokeLineCap="round" android:pathData="M37.5,38 L45,38.5 M51,38.5 L58.5,38" />
+    <path android:fillColor="#FF1D1F24" android:pathData="M41.5,42 A1.7,1.7 0 1,1 41.4,42 Z M54.5,42 A1.7,1.7 0 1,1 54.4,42 Z" />
+    <path android:strokeColor="#FF7A4E38" android:strokeWidth="1.9" android:strokeLineCap="round" android:fillColor="#00000000" android:pathData="M43,50.5 L53,50.5" />
+</vector>

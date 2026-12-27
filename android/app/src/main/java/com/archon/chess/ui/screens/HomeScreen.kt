@@ -27,16 +27,22 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Assessment
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Psychology
+import androidx.compose.material.icons.rounded.School
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.TrackChanges
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -74,34 +80,39 @@ fun HomeScreen(vm: ArchonViewModel) {
     val savedGames by vm.savedGames.collectAsState()
     val settings by vm.settings.collectAsState()
     val playState by vm.playState.collectAsState()
+    val autoLearnProg by vm.autoLearnProgress.collectAsState()
+    val mistakes by vm.userMistakes.collectAsState()
+    val puzzleState by vm.puzzleState.collectAsState()
 
     val masteredCourses = OpeningCourseRepository.masteredCourseCount(settings.masteredLineIds)
     val totalCourses = OpeningCourseRepository.courses.size
-    val showcaseBots = remember { listOf("levy", "hikaru", "magnus", "tal", "alexandra", "maya").mapNotNull { id -> BOT_PRESETS.firstOrNull { it.id == id } } }
+    val showcaseBots = remember {
+        listOf("levy", "hikaru", "magnus", "tal", "judit", "rico")
+            .mapNotNull { id -> BOT_PRESETS.firstOrNull { it.id == id } }
+    }
 
-    // Subtle staggered entrance for editorial cards
     var visibleStage by remember { mutableStateOf(0) }
     LaunchedEffect(Unit) {
-        for (i in 1..4) {
+        for (i in 1..5) {
             visibleStage = i
-            delay(45)
+            delay(40)
         }
     }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().background(ArchonColors.Bg),
         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        verticalArrangement = Arrangement.spacedBy(13.dp)
     ) {
-        // Minimal editorial top header
+        // Minimal editorial top header + persistent Brain & Auto-Learner icon with live status dot
         item {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
+                modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    ArchonEmblem(size = 44.dp)
+                    ArchonEmblem(size = 42.dp)
                     Column {
                         Text(
                             "ARCHON",
@@ -113,84 +124,149 @@ fun HomeScreen(vm: ArchonViewModel) {
                         Text("Offline Chess Studio", fontSize = 12.sp, color = ArchonColors.TextSecondary)
                     }
                 }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Box(contentAlignment = Alignment.TopEnd) {
+                        IconButton(onClick = { vm.selectTab(AppTab.BRAIN) }) {
+                            Icon(Icons.Rounded.Psychology, "Brain & Auto-Learner", tint = ArchonColors.TextPrimary, modifier = Modifier.size(24.dp))
+                        }
+                        Box(
+                            modifier = Modifier
+                                .padding(top = 8.dp, end = 8.dp)
+                                .size(8.dp)
+                                .background(
+                                    when {
+                                        autoLearnProg.running -> ArchonColors.Gold
+                                        engineReady -> ArchonColors.Emerald
+                                        else -> ArchonColors.TextMuted
+                                    },
+                                    CircleShape
+                                )
+                                .border(1.dp, ArchonColors.Bg, CircleShape)
+                        )
+                    }
+                }
+            }
+        }
+
+        // Subtle live Auto-Learner status pill
+        if (autoLearnProg.running || settings.lastAutoLearnSummary.isNotBlank()) {
+            item {
                 Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(ArchonColors.Surface)
+                        .border(1.dp, (if (autoLearnProg.running) ArchonColors.Gold else ArchonColors.Emerald).copy(alpha = 0.35f), RoundedCornerShape(10.dp))
+                        .clickable { vm.selectTab(AppTab.BRAIN) }
+                        .padding(horizontal = 12.dp, vertical = 7.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(7.dp)
-                            .background(if (engineReady) ArchonColors.Emerald else ArchonColors.Gold, CircleShape)
+                    Icon(
+                        Icons.Rounded.AutoAwesome,
+                        null,
+                        tint = if (autoLearnProg.running) ArchonColors.Gold else ArchonColors.Emerald,
+                        modifier = Modifier.size(14.dp)
                     )
                     Text(
-                        if (engineReady) "Ready" else "Loading",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = ArchonColors.TextSecondary
+                        if (autoLearnProg.running) autoLearnProg.statusText else settings.lastAutoLearnSummary,
+                        fontSize = 11.sp,
+                        color = ArchonColors.TextSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
                     )
                 }
             }
         }
 
-        // Clean Primary Action Card (Continue or Quick Play)
+        // Primary Action Card (Continue or Quick Play + Play Coach headline)
         item {
             val hasActiveGame = playState.gameActive && playState.movesUci.isNotEmpty()
             GlassCard(
                 accentBorder = ArchonColors.Gold.copy(alpha = 0.28f),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
                             if (hasActiveGame) "Continue your game" else "Ready for a match?",
                             style = MaterialTheme.typography.headlineSmall
                         )
                         Text(
-                            if (hasActiveGame) {
-                                "${playState.movesSan.size} plies played • ${playState.activeBot.name}"
-                            } else {
-                                "Play 12 personalities, study openings, or analyze games offline."
-                            },
+                            if (hasActiveGame) "${playState.movesSan.size} plies • ${playState.activeBot.name}"
+                            else "Play with Coach, 20 personalities, 54 offline puzzles & 36 openings.",
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
-                    Button(
-                        onClick = vm::quickPlay,
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.fillMaxWidth().height(48.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = ArchonColors.Emerald,
-                            contentColor = Color(0xFF071E13)
-                        )
-                    ) {
-                        Icon(Icons.Rounded.PlayArrow, null, modifier = Modifier.size(19.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            if (hasActiveGame) "Resume Game" else "Start Playing",
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 15.sp
-                        )
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Button(
+                            onClick = vm::quickPlay,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.weight(1f).height(46.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = ArchonColors.Emerald, contentColor = Color(0xFF071E13))
+                        ) {
+                            Icon(Icons.Rounded.PlayArrow, null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(5.dp))
+                            Text(if (hasActiveGame) "Resume" else "Quick Play", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                        }
+                        Button(
+                            onClick = { vm.openPlayMode(PlayMode.COACH) },
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.weight(1f).height(46.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = ArchonColors.Gold, contentColor = Color(0xFF241B08))
+                        ) {
+                            Icon(Icons.Rounded.School, null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(5.dp))
+                            Text("Play Coach", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                        }
                     }
                 }
             }
         }
 
-        // Bots Discovery Card with mini portrait row
+        // Daily Puzzle & Mistake Drills row
         item {
             AnimatedCardSlot(visible = visibleStage >= 1) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    GlassCard(onClick = vm::openDailyPuzzles, modifier = Modifier.weight(1f)) {
+                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Icon(Icons.Rounded.Extension, null, tint = ArchonColors.Gold, modifier = Modifier.size(22.dp))
+                            Text("Daily Puzzle", style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                if (puzzleState.lichessDaily != null || puzzleState.chessComDaily != null) "Online cached • Elo ${settings.puzzleElo}"
+                                else "54 offline + Rush",
+                                style = MaterialTheme.typography.bodySmall,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                    GlassCard(onClick = { vm.selectTab(AppTab.MISTAKES) }, modifier = Modifier.weight(1f)) {
+                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Icon(Icons.Rounded.TrackChanges, null, tint = ArchonColors.Danger, modifier = Modifier.size(22.dp))
+                            Text("Your Mistakes", style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                if (mistakes.isEmpty()) "Sync to drill blunders" else "${mistakes.size} logged • Drill",
+                                style = MaterialTheme.typography.bodySmall,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // 20 Bots showcase card
+        item {
+            AnimatedCardSlot(visible = visibleStage >= 2) {
                 GlassCard(onClick = { vm.openPlayMode(PlayMode.BOTS) }, modifier = Modifier.fillMaxWidth()) {
-                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("Bots", style = MaterialTheme.typography.titleMedium)
-                                Text(
-                                    "6 ARCHON Originals & 6 Legends including Levy, Hikaru, Magnus & Tal",
-                                    style = MaterialTheme.typography.bodySmall
-                                )
+                                Text("20 Bots & Legends", style = MaterialTheme.typography.titleMedium)
+                                Text("Casual, Gambiteers, Creators, Tal, Kasparov, Fischer & Magnus", style = MaterialTheme.typography.bodySmall)
                             }
                             Icon(Icons.Rounded.ChevronRight, null, tint = ArchonColors.TextMuted)
                         }
@@ -200,7 +276,7 @@ fun HomeScreen(vm: ArchonViewModel) {
                                     painter = painterResource(botAvatarRes(bot.id)),
                                     contentDescription = bot.name,
                                     modifier = Modifier
-                                        .size(40.dp)
+                                        .size(38.dp)
                                         .offset(x = (-8 * idx).dp)
                                         .clip(CircleShape)
                                         .border(2.dp, ArchonColors.Surface, CircleShape)
@@ -212,29 +288,22 @@ fun HomeScreen(vm: ArchonViewModel) {
             }
         }
 
-        // Opening Courses Card with clean mastery progress
+        // Opening Courses progress card
         item {
-            AnimatedCardSlot(visible = visibleStage >= 2) {
+            AnimatedCardSlot(visible = visibleStage >= 3) {
                 GlassCard(onClick = { vm.selectTab(AppTab.OPENINGS) }, modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 Box(
-                                    modifier = Modifier
-                                        .size(40.dp)
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(ArchonColors.Gold.copy(alpha = 0.14f)),
+                                    modifier = Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)).background(ArchonColors.Gold.copy(alpha = 0.14f)),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(Icons.Rounded.MenuBook, null, tint = ArchonColors.Gold, modifier = Modifier.size(20.dp))
                                 }
                                 Column {
-                                    Text("Opening Courses", style = MaterialTheme.typography.titleMedium)
-                                    Text("$masteredCourses/$totalCourses Mastered • Learn & Practice", style = MaterialTheme.typography.bodySmall)
+                                    Text("Openings Studio", style = MaterialTheme.typography.titleMedium)
+                                    Text("$masteredCourses/$totalCourses Mastered • Alien, Stafford & 3,865 ECO", style = MaterialTheme.typography.bodySmall)
                                 }
                             }
                             Icon(Icons.Rounded.ChevronRight, null, tint = ArchonColors.TextMuted)
@@ -243,16 +312,16 @@ fun HomeScreen(vm: ArchonViewModel) {
                             progress = { masteredCourses.toFloat() / totalCourses.coerceAtLeast(1) },
                             color = ArchonColors.Gold,
                             trackColor = ArchonColors.SurfaceElevated,
-                            modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp))
+                            modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp))
                         )
                     }
                 }
             }
         }
 
-        // Secondary discovery grid (Pass & Play / Play Engine / Review & PGN / Analysis)
+        // Secondary Discovery Grid
         item {
-            AnimatedCardSlot(visible = visibleStage >= 3) {
+            AnimatedCardSlot(visible = visibleStage >= 4) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         CompactModeTile("Pass & Play", "2P Tabletop & Clocks", Icons.Rounded.Groups, ArchonColors.Emerald, { vm.openPlayMode(PlayMode.PASS_AND_PLAY) }, Modifier.weight(1f))
@@ -260,19 +329,15 @@ fun HomeScreen(vm: ArchonViewModel) {
                     }
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         CompactModeTile("Review & PGN", "Coach & Accuracy", Icons.Rounded.Assessment, ArchonColors.Gold, { vm.openReviewImport() }, Modifier.weight(1f))
-                        CompactModeTile("Analysis", "Multi-PV & ECO Book", Icons.Rounded.Search, ArchonColors.TextPrimary, { vm.selectTab(AppTab.ANALYZE) }, Modifier.weight(1f))
+                        CompactModeTile("Analysis", "Multi-PV & Tablebase", Icons.Rounded.Search, ArchonColors.TextPrimary, { vm.selectTab(AppTab.ANALYZE) }, Modifier.weight(1f))
                     }
                 }
             }
         }
 
-        // Clean Recent Games list with subtle hairline dividers
+        // Clean Recent Games list
         item {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+            Row(modifier = Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text("Recent Games", style = MaterialTheme.typography.titleMedium)
                 if (savedGames.isNotEmpty()) {
                     Text(
@@ -287,7 +352,7 @@ fun HomeScreen(vm: ArchonViewModel) {
         }
 
         item {
-            AnimatedCardSlot(visible = visibleStage >= 4) {
+            AnimatedCardSlot(visible = visibleStage >= 5) {
                 GlassCard(modifier = Modifier.fillMaxWidth()) {
                     if (savedGames.isEmpty()) {
                         Text(

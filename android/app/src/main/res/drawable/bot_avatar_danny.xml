@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="96"
+    android:viewportHeight="96">
+    <!-- Coach Danny — Warm emerald ring, welcoming blazer, encouraging smile -->
+    <path android:fillColor="#FF38C985" android:pathData="M48,2 A46,46 0 1,1 47.9,2 Z" />
+    <path android:pathData="M48,6 A42,42 0 1,1 47.9,6 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="radial" android:centerX="48" android:centerY="34" android:gradientRadius="46">
+                <item android:offset="0" android:color="#FF1A332A" />
+                <item android:offset="1" android:color="#FF0E1412" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:fillColor="#FF1F2B28" android:pathData="M18,86 C20,66 32,60 48,60 C64,60 76,66 78,86 Z" />
+    <path android:fillColor="#FF38C985" android:pathData="M38,60 L48,76 L58,60 L54,59 L48,69 L42,59 Z" />
+    <path android:fillColor="#FFE5B899" android:pathData="M42,52 L54,52 L54,62 C50,65 46,65 42,62 Z" />
+    <path android:fillColor="#FFF5CCAE" android:pathData="M34,40 C34,27 62,27 62,40 C62,52 55,58 48,58 C41,58 34,52 34,40 Z" />
+    <path android:fillColor="#FF3B2C20" android:pathData="M33,39 C33,24 61,22 63,37 C55,30 43,30 33,39 Z" />
+    <path android:fillColor="#FF1E1B18" android:pathData="M41,42 A1.8,1.8 0 1,1 40.9,42 Z M55,42 A1.8,1.8 0 1,1 54.9,42 Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M41.5,49.5 L54.5,49.5 C53.5,54.5 42.5,54.5 41.5,49.5 Z" />
+    <!-- Coach star badge -->
+    <path android:fillColor="#FFE6B85C" android:pathData="M66,70 L67.6,74 L72,74.2 L68.6,77 L69.8,81 L66,78.6 L62.2,81 L63.4,77 L60,74.2 L64.4,74 Z" />
+</vector>

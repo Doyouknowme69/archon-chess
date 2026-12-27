@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="96"
+    android:viewportHeight="96">
+    <!-- Vishy Anand (2760) — Golden sapphire ring, classic suit, calm grandmaster smile -->
+    <path android:fillColor="#FFE6B85C" android:pathData="M48,2 A46,46 0 1,1 47.9,2 Z" />
+    <path android:pathData="M48,6 A42,42 0 1,1 47.9,6 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="radial" android:centerX="48" android:centerY="34" android:gradientRadius="46">
+                <item android:offset="0" android:color="#FF1E2A42" />
+                <item android:offset="1" android:color="#FF0E1218" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:fillColor="#FF1F2736" android:pathData="M18,86 C20,66 32,60 48,60 C64,60 76,66 78,86 Z" />
+    <path android:fillColor="#FFF4F5F7" android:pathData="M40,60 L48,79 L56,60 Z" />
+    <path android:fillColor="#FFE6B85C" android:pathData="M46.5,62 L49.5,62 L50.5,79 L48,82 L45.5,79 Z" />
+    <path android:fillColor="#FFC08A64" android:pathData="M42,52 L54,52 L54,62 C50,65 46,65 42,62 Z" />
+    <path android:fillColor="#FFD49A70" android:pathData="M34,40 C34,27 62,27 62,40 C62,52 55,58 48,58 C41,58 34,52 34,40 Z" />
+    <path android:fillColor="#FF1E1A18" android:pathData="M33,39 C32,23 62,21 63,38 C57,30 43,29 33,39 Z" />
+    <path android:fillColor="#FF1B1918" android:pathData="M41,42 A1.8,1.8 0 1,1 40.9,42 Z M55,42 A1.8,1.8 0 1,1 54.9,42 Z" />
+    <path android:strokeColor="#FF5A3724" android:strokeWidth="2.0" android:strokeLineCap="round" android:fillColor="#00000000" android:pathData="M42.5,50 Q48,53.5 53.5,50" />
+    <!-- Subtle silver temple highlights -->
+    <path android:strokeColor="#AA9CA3AF" android:strokeWidth="2.0" android:strokeLineCap="round" android:pathData="M33.5,35 L35,41 M62.5,35 L61,41" />
+</vector>

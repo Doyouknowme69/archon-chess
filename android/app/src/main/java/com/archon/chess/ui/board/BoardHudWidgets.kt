@@ -65,17 +65,26 @@ import com.archon.chess.ui.theme.pressScale
 import kotlinx.coroutines.delay
 
 fun botAvatarRes(botId: String): Int = when (botId) {
+    "barnaby" -> R.drawable.bot_avatar_barnaby
     "milo" -> R.drawable.bot_avatar_milo
+    "zoe" -> R.drawable.bot_avatar_zoe
     "maya" -> R.drawable.bot_avatar_maya
+    "rico" -> R.drawable.bot_avatar_rico
     "vikram" -> R.drawable.bot_avatar_vikram
-    "elena" -> R.drawable.bot_avatar_elena
-    "kael" -> R.drawable.bot_avatar_kael
-    "levy" -> R.drawable.bot_avatar_levy
-    "alexandra" -> R.drawable.bot_avatar_alexandra
     "andrea" -> R.drawable.bot_avatar_andrea
-    "hikaru" -> R.drawable.bot_avatar_hikaru
-    "magnus" -> R.drawable.bot_avatar_magnus
+    "nadia" -> R.drawable.bot_avatar_nadia
+    "alexandra" -> R.drawable.bot_avatar_alexandra
+    "elena" -> R.drawable.bot_avatar_elena
+    "levy" -> R.drawable.bot_avatar_levy
+    "kael" -> R.drawable.bot_avatar_kael
     "tal" -> R.drawable.bot_avatar_tal
+    "judit" -> R.drawable.bot_avatar_judit
+    "hikaru" -> R.drawable.bot_avatar_hikaru
+    "vishy" -> R.drawable.bot_avatar_vishy
+    "fischer" -> R.drawable.bot_avatar_fischer
+    "kasparov" -> R.drawable.bot_avatar_kasparov
+    "magnus" -> R.drawable.bot_avatar_magnus
+    "danny" -> R.drawable.bot_avatar_danny
     else -> R.drawable.bot_avatar_archon
 }
 

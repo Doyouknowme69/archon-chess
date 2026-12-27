@@ -4,9 +4,9 @@ import com.archon.chess.engine.ChessPosition
 import com.archon.chess.engine.Color
 
 /**
- * 24 curated interactive repertoire courses:
- * - 12 White (5 Openings, 4 Gambits, 3 Traps)
- * - 12 Black (5 Openings, 4 Gambits, 3 Traps)
+ * 36 curated interactive repertoire courses:
+ * - 18 White (5 Openings, 8 Gambits, 5 Traps — incl. Alien, Jerome, Halloween, Tennison, Muzio, Nakhmanson)
+ * - 18 Black (5 Openings, 7 Gambits, 6 Traps — incl. Stafford, Rousseau, Elephant, Traxler, Scholar's Refutation, Fried Liver Defense)
  * Every single UCI move is verified legal via `archon-cli` and JUnit.
  */
 object OpeningCourseRepository {
@@ -944,6 +944,419 @@ object OpeningCourseRepository {
                     )
                 )
             )
+        ),
+
+        // ==================== WHITE — VIRAL & CLASSIC GAMBITS / TRAPS (+6 → 18W) ====================
+        OpeningCourse(
+            id = "alien_gambit",
+            title = "Alien Gambit",
+            eco = "B15",
+            side = Color.WHITE,
+            category = OpeningCategory.GAMBIT,
+            difficulty = "Sharp",
+            tagline = "Viral Caro-Kann knight sacrifice stripping Black's king bare.",
+            accentHex = 0xFFE5935F,
+            isViral = true,
+            lines = listOf(
+                OpeningLine(
+                    id = "alien_main",
+                    title = "Main Attack (7. Nf3)",
+                    summary = "Sacrifice on f7 to expose the king and storm the center.",
+                    steps = listOf(
+                        OpeningStep("e2e4", "Takes central space right away."),
+                        OpeningStep("c7c6", "Caro-Kann Defense preparing d5."),
+                        OpeningStep("d2d4", "Claims the full central duo."),
+                        OpeningStep("d7d5", "Challenges White's e4 pawn."),
+                        OpeningStep("b1c3", "Develops and supports e4."),
+                        OpeningStep("d5e4", "Black captures in the center."),
+                        OpeningStep("c3e4", "Centralizes the knight."),
+                        OpeningStep("g8f6", "Attacks the knight on e4."),
+                        OpeningStep("e4g5", "Signature leap aiming directly at f7!"),
+                        OpeningStep("h7h6", "Black kicks the knight — springing the Alien Gambit."),
+                        OpeningStep("g5f7", "Nxf7!! rips open Black's kingside shelter."),
+                        OpeningStep("e8f7", "Forced recapture exposing the king."),
+                        OpeningStep("g1f3", "Develops smoothly threatening Ne5+ and Bc4+.")
+                    )
+                ),
+                OpeningLine(
+                    id = "alien_fork_trap",
+                    title = "Bc4 / Ne5+ Fork Trap",
+                    summary = "Punish natural play with Bc4+ and Ne5+ forks.",
+                    steps = listOf(
+                        OpeningStep("e2e4", "Central claim."),
+                        OpeningStep("c7c6", "Caro-Kann Defense."),
+                        OpeningStep("d2d4", "Full center."),
+                        OpeningStep("d7d5", "Strikes e4."),
+                        OpeningStep("b1c3", "Protects e4."),
+                        OpeningStep("d5e4", "Captures e4."),
+                        OpeningStep("c3e4", "Recaptures."),
+                        OpeningStep("g8f6", "Hits e4."),
+                        OpeningStep("e4g5", "Targets f7."),
+                        OpeningStep("h7h6", "Invites the sacrifice."),
+                        OpeningStep("g5f7", "Nxf7!! launches the viral sacrifice."),
+                        OpeningStep("e8f7", "Accepts the knight."),
+                        OpeningStep("g1f3", "Prepares Ne5+ and Bc4+."),
+                        OpeningStep("b8d7", "Tries to develop and guard e5."),
+                        OpeningStep("f1c4", "Bc4+ drives the king into the open!"),
+                        OpeningStep("e7e6", "Blocks the check."),
+                        OpeningStep("f3e5", "Ne5+ jumps in attacking the exposed king and pinning down f7.")
+                    )
+                )
+            )
+        ),
+        OpeningCourse(
+            id = "jerome_gambit",
+            title = "Jerome Gambit",
+            eco = "C50",
+            side = Color.WHITE,
+            category = OpeningCategory.GAMBIT,
+            difficulty = "Sharp",
+            tagline = "Outrageous double sacrifice ripping the f7 fortress apart.",
+            accentHex = 0xFFE5935F,
+            isViral = true,
+            lines = listOf(
+                OpeningLine(
+                    id = "jerome_main",
+                    title = "Bxf7+ & Nxe5+ Storm",
+                    summary = "Wild attacking gambit straight from the Italian.",
+                    steps = listOf(
+                        OpeningStep("e2e4", "Opens center and bishop diagonal."),
+                        OpeningStep("e7e5", "Mirrors centrally."),
+                        OpeningStep("g1f3", "Attacks e5."),
+                        OpeningStep("b8c6", "Defends e5."),
+                        OpeningStep("f1c4", "Targets f7."),
+                        OpeningStep("f8c5", "Italian Giuoco Piano."),
+                        OpeningStep("c4f7", "Jerome Gambit! Sacrifices the bishop immediately."),
+                        OpeningStep("e8f7", "Forced recapture."),
+                        OpeningStep("f3e5", "Double sacrifice hitting Nc6 and exposing the king."),
+                        OpeningStep("c6e5", "Accepts the second piece."),
+                        OpeningStep("d1h5", "Qh5+ forks the exposed king and knight on e5.")
+                    )
+                )
+            )
+        ),
+        OpeningCourse(
+            id = "halloween_gambit",
+            title = "Halloween Gambit",
+            eco = "C47",
+            side = Color.WHITE,
+            category = OpeningCategory.GAMBIT,
+            difficulty = "Sharp",
+            tagline = "Sacrifice a knight in the Four Knights for a crushing pawn wave.",
+            accentHex = 0xFFE5935F,
+            isViral = true,
+            lines = listOf(
+                OpeningLine(
+                    id = "halloween_main",
+                    title = "Central Pawn Avalanche",
+                    summary = "Steamroll both black knights with d4 and e5.",
+                    steps = listOf(
+                        OpeningStep("e2e4", "Central opening."),
+                        OpeningStep("e7e5", "Symmetrical reply."),
+                        OpeningStep("g1f3", "Hits e5."),
+                        OpeningStep("b8c6", "Defends e5."),
+                        OpeningStep("b1c3", "Four Knights setup."),
+                        OpeningStep("g8f6", "Four Knights Game."),
+                        OpeningStep("f3e5", "Halloween Gambit! Takes e5 giving up the knight."),
+                        OpeningStep("c6e5", "Accepts the knight."),
+                        OpeningStep("d2d4", "Attacks the knight and claims the center."),
+                        OpeningStep("e5c6", "Retreats knight under tempo."),
+                        OpeningStep("d4d5", "Kicks the knight again with huge space."),
+                        OpeningStep("c6e5", "Steps back."),
+                        OpeningStep("f2f4", "Pushes the knight back with a blazing central avalanche.")
+                    )
+                )
+            )
+        ),
+        OpeningCourse(
+            id = "tennison_gambit",
+            title = "Tennison (ICBM) Gambit",
+            eco = "A06",
+            side = Color.WHITE,
+            category = OpeningCategory.TRAP,
+            difficulty = "Beginner",
+            tagline = "Cheeky queen-winning trap dubbed the ICBM Gambit.",
+            accentHex = 0xFF38C985,
+            isViral = true,
+            lines = listOf(
+                OpeningLine(
+                    id = "tennison_icbm",
+                    title = "Intercontinental Queen Win",
+                    summary = "Deflect the king from defending d8 to steal the queen!",
+                    steps = listOf(
+                        OpeningStep("g1f3", "Flexible Reti opening."),
+                        OpeningStep("d7d5", "Claims the d5 square."),
+                        OpeningStep("e2e4", "Tennison Gambit baiting the pawn."),
+                        OpeningStep("d5e4", "Black captures."),
+                        OpeningStep("f3g5", "Attacks e4 threatening recaptures."),
+                        OpeningStep("g8f6", "Solid-looking defense."),
+                        OpeningStep("d2d3", "Offers a second pawn to open the d-file."),
+                        OpeningStep("e4d3", "Captures toward the trap."),
+                        OpeningStep("f1d3", "Eyes h7 and g6 — queen battery ready."),
+                        OpeningStep("h7h6", "Fatal mistake! Kicks the knight straight into the trap."),
+                        OpeningStep("g5f7", "Nxf7! forks queen and rook."),
+                        OpeningStep("e8f7", "Captures the knight, setting up the queen deflection."),
+                        OpeningStep("d3g6", "Bg6+! deflects Black's king away from the d8 queen."),
+                        OpeningStep("f7g6", "Black takes the bishop."),
+                        OpeningStep("d1d8", "Qxd8 wins the undefended black queen!")
+                    )
+                )
+            )
+        ),
+        OpeningCourse(
+            id = "muzio_gambit",
+            title = "Muzio Gambit",
+            eco = "C37",
+            side = Color.WHITE,
+            category = OpeningCategory.GAMBIT,
+            difficulty = "Master",
+            tagline = "Romantic-era King's Gambit leaving an entire knight on f3.",
+            accentHex = 0xFFE5935F,
+            lines = listOf(
+                OpeningLine(
+                    id = "muzio_main",
+                    title = "Classic Sacrifice (5. O-O)",
+                    summary = "Castle straight into a ferocious f-file attack.",
+                    steps = listOf(
+                        OpeningStep("e2e4", "Central push."),
+                        OpeningStep("e7e5", "Classical reply."),
+                        OpeningStep("f2f4", "King's Gambit!"),
+                        OpeningStep("e5f4", "Accepted."),
+                        OpeningStep("g1f3", "Develops and stops Qh4+."),
+                        OpeningStep("g7g5", "Holds the f4 pawn aggressively."),
+                        OpeningStep("f1c4", "Targets f7."),
+                        OpeningStep("g5g4", "Attacks the knight on f3."),
+                        OpeningStep("e1g1", "Muzio Gambit! Castles leaving the knight hanging."),
+                        OpeningStep("g4f3", "Takes the knight."),
+                        OpeningStep("d1f3", "Massive open f-file attack bearing straight down on f7.")
+                    )
+                )
+            )
+        ),
+        OpeningCourse(
+            id = "nakhmanson_gambit",
+            title = "Nakhmanson Gambit",
+            eco = "C56",
+            side = Color.WHITE,
+            category = OpeningCategory.GAMBIT,
+            difficulty = "Sharp",
+            tagline = "Explosive Scotch-Italian double sacrifice dragging the king out.",
+            accentHex = 0xFFE5935F,
+            isViral = true,
+            lines = listOf(
+                OpeningLine(
+                    id = "nakhmanson_main",
+                    title = "Bxf7+ & Qd5+ Launch",
+                    summary = "Overload Black's center with non-stop checks.",
+                    steps = listOf(
+                        OpeningStep("e2e4", "Takes center."),
+                        OpeningStep("e7e5", "Mirror."),
+                        OpeningStep("g1f3", "Attacks e5."),
+                        OpeningStep("b8c6", "Defends e5."),
+                        OpeningStep("d2d4", "Scotch Gambit setup."),
+                        OpeningStep("e5d4", "Captures."),
+                        OpeningStep("f1c4", "Develops hitting f7."),
+                        OpeningStep("g8f6", "Attacks e4."),
+                        OpeningStep("e1g1", "Ignores e4 to prepare Re1."),
+                        OpeningStep("f6e4", "Accepts the bait."),
+                        OpeningStep("b1c3", "Nakhmanson Gambit! Offers a knight for open lines."),
+                        OpeningStep("d4c3", "Takes the knight."),
+                        OpeningStep("c4f7", "Bxf7+ drags Black's king into the open!"),
+                        OpeningStep("e8f7", "Forced recapture."),
+                        OpeningStep("d1d5", "Qd5+ forks king and knight on e4.")
+                    )
+                )
+            )
+        ),
+
+        // ==================== BLACK — VIRAL & CLASSIC GAMBITS / TRAPS (+6 → 18B) ====================
+        OpeningCourse(
+            id = "stafford_gambit",
+            title = "Stafford Gambit",
+            eco = "C42",
+            side = Color.BLACK,
+            category = OpeningCategory.GAMBIT,
+            difficulty = "Sharp",
+            tagline = "Iconic Petrov trap packed with devastating checkmate nets.",
+            accentHex = 0xFFE5935F,
+            isViral = true,
+            lines = listOf(
+                OpeningLine(
+                    id = "stafford_oh_no",
+                    title = "Oh No My Queen Trap",
+                    summary = "Punish 6. Bg5? with ...Nxe4 and Bxf2+ checkmate!",
+                    steps = listOf(
+                        OpeningStep("e2e4", "White opens e4."),
+                        OpeningStep("e7e5", "Mirror."),
+                        OpeningStep("g1f3", "Hits e5."),
+                        OpeningStep("g8f6", "Petrov Defense."),
+                        OpeningStep("f3e5", "Takes e5."),
+                        OpeningStep("b8c6", "Stafford Gambit! Invites Nxc6."),
+                        OpeningStep("e5c6", "White accepts."),
+                        OpeningStep("d7c6", "Opens both bishop and queen diagonals."),
+                        OpeningStep("d2d3", "Guards e4 cautiously."),
+                        OpeningStep("f8c5", "Eyes f2 menacingly."),
+                        OpeningStep("c1g5", "Natural pin — falling straight into the viral trap!"),
+                        OpeningStep("f6e4", "Nxe4! sacrifices the queen on d8."),
+                        OpeningStep("g5d8", "White grabs the queen."),
+                        OpeningStep("c5f2", "Bxf2+ drags the king forward."),
+                        OpeningStep("e1e2", "Only legal move."),
+                        OpeningStep("c8g4", "Bg4# delivers stunning checkmate!")
+                    )
+                )
+            )
+        ),
+        OpeningCourse(
+            id = "rousseau_gambit",
+            title = "Rousseau Gambit",
+            eco = "C50",
+            side = Color.BLACK,
+            category = OpeningCategory.GAMBIT,
+            difficulty = "Club",
+            tagline = "Counter-punch the Italian immediately with 3...f5.",
+            accentHex = 0xFFE5935F,
+            lines = listOf(
+                OpeningLine(
+                    id = "rousseau_main",
+                    title = "Counter-Gambit on f5",
+                    summary = "Hijack the f-file and surprise unprepared Italian players.",
+                    steps = listOf(
+                        OpeningStep("e2e4", "Central push."),
+                        OpeningStep("e7e5", "Symmetric."),
+                        OpeningStep("g1f3", "Attacks e5."),
+                        OpeningStep("b8c6", "Defends e5."),
+                        OpeningStep("f1c4", "Italian Game."),
+                        OpeningStep("f7f5", "Rousseau Gambit! Reverse King's Gambit."),
+                        OpeningStep("d2d3", "Solid decline."),
+                        OpeningStep("g8f6", "Develops rapidly pressuring e4."),
+                        OpeningStep("b1c3", "Protects e4."),
+                        OpeningStep("f8b4", "Pins the knight and builds strong kingside play.")
+                    )
+                )
+            )
+        ),
+        OpeningCourse(
+            id = "elephant_gambit",
+            title = "Elephant Gambit",
+            eco = "C40",
+            side = Color.BLACK,
+            category = OpeningCategory.GAMBIT,
+            difficulty = "Club",
+            tagline = "Fearless central counter-strike 2...d5 against 2. Nf3.",
+            accentHex = 0xFFE5935F,
+            lines = listOf(
+                OpeningLine(
+                    id = "elephant_main",
+                    title = "2...d5 Counter-Blast",
+                    summary = "Open diagonals instantly and race ahead in piece activity.",
+                    steps = listOf(
+                        OpeningStep("e2e4", "Opens center."),
+                        OpeningStep("e7e5", "Mirror."),
+                        OpeningStep("g1f3", "Attacks e5."),
+                        OpeningStep("d7d5", "Elephant Gambit! Strikes right back in the center."),
+                        OpeningStep("e4d5", "Captures d5."),
+                        OpeningStep("f8d6", "Supports e5 and eyes the kingside."),
+                        OpeningStep("d2d4", "Challenges e5."),
+                        OpeningStep("e5e4", "Drives the knight away with space."),
+                        OpeningStep("f3e5", "Centralizes."),
+                        OpeningStep("g8f6", "Attacks d5 and prepares rapid castling.")
+                    )
+                )
+            )
+        ),
+        OpeningCourse(
+            id = "traxler_counterattack",
+            title = "Traxler Counterattack",
+            eco = "C57",
+            side = Color.BLACK,
+            category = OpeningCategory.TRAP,
+            difficulty = "Sharp",
+            tagline = "Ignore f7 completely and crash through White's f2 square.",
+            accentHex = 0xFF38C985,
+            isViral = true,
+            lines = listOf(
+                OpeningLine(
+                    id = "traxler_main",
+                    title = "4...Bc5 Chaos Line",
+                    summary = "Meet Nxf7 with Bxf2+! dragging White's king down the board.",
+                    steps = listOf(
+                        OpeningStep("e2e4", "Central opening."),
+                        OpeningStep("e7e5", "Mirror."),
+                        OpeningStep("g1f3", "Attacks e5."),
+                        OpeningStep("b8c6", "Defends e5."),
+                        OpeningStep("f1c4", "Targets f7."),
+                        OpeningStep("g8f6", "Two Knights Defense."),
+                        OpeningStep("f3g5", "Hits f7 twice."),
+                        OpeningStep("f8c5", "Traxler Counterattack! Leaves f7 hanging intentionally."),
+                        OpeningStep("g5f7", "White grabs the fork."),
+                        OpeningStep("c5f2", "Bxf2+! shatters White's king shield immediately."),
+                        OpeningStep("e1f2", "Accepts the sacrifice."),
+                        OpeningStep("f6e4", "Checks again, launching a ferocious mating hunt.")
+                    )
+                )
+            )
+        ),
+        OpeningCourse(
+            id = "scholars_refutation",
+            title = "Scholar's Mate Refutation",
+            eco = "C20",
+            side = Color.BLACK,
+            category = OpeningCategory.TRAP,
+            difficulty = "Beginner",
+            tagline = "Shut down early Qh5/Qf3 attacks and punish the queen with tempo.",
+            accentHex = 0xFF38C985,
+            lines = listOf(
+                OpeningLine(
+                    id = "scholars_shut_down",
+                    title = "Develop With Tempo",
+                    summary = "Neutralize f7 threats cleanly while chasing White's queen.",
+                    steps = listOf(
+                        OpeningStep("e2e4", "White opens e4."),
+                        OpeningStep("e7e5", "Mirror."),
+                        OpeningStep("d1h5", "Early queen sortie threatening e5 and f7."),
+                        OpeningStep("b8c6", "Calmly defends e5 first."),
+                        OpeningStep("f1c4", "Threatens Qxf7# mate in one!"),
+                        OpeningStep("g7g6", "Blocks the h5-f7 diagonal and kicks the queen."),
+                        OpeningStep("h5f3", "Re-targets f7 along the f-file."),
+                        OpeningStep("g8f6", "Blocks the f-file cleanly and develops with tempo."),
+                        OpeningStep("g1e2", "White struggles to defend d4 and c2."),
+                        OpeningStep("f8g7", "Prepares castling with a big lead in development.")
+                    )
+                )
+            )
+        ),
+        OpeningCourse(
+            id = "fried_liver_defense",
+            title = "Fried Liver Defense",
+            eco = "C58",
+            side = Color.BLACK,
+            category = OpeningCategory.TRAP,
+            difficulty = "Club",
+            tagline = "Stop the Fried Liver cold with Polerio's sharp 5...Na5.",
+            accentHex = 0xFF38C985,
+            lines = listOf(
+                OpeningLine(
+                    id = "polerio_main",
+                    title = "Polerio Defense (5...Na5)",
+                    summary = "Keep the center open and harass the Italian bishop.",
+                    steps = listOf(
+                        OpeningStep("e2e4", "Central push."),
+                        OpeningStep("e7e5", "Symmetry."),
+                        OpeningStep("g1f3", "Attacks e5."),
+                        OpeningStep("b8c6", "Defends e5."),
+                        OpeningStep("f1c4", "Eyes f7."),
+                        OpeningStep("g8f6", "Two Knights Defense."),
+                        OpeningStep("f3g5", "Fried Liver threat."),
+                        OpeningStep("d7d5", "Blocks the diagonal."),
+                        OpeningStep("e4d5", "Captures d5."),
+                        OpeningStep("c6a5", "Polerio Defense! Avoids Nxd5 and attacks Bc4."),
+                        OpeningStep("c4b5", "Checks Black's king."),
+                        OpeningStep("c7c6", "Drives the bishop back."),
+                        OpeningStep("d5c6", "Takes c6."),
+                        OpeningStep("b7c6", "Recaptures with tempo gaining dynamic piece play.")
+                    )
+                )
+            )
         )
     )
 
@@ -955,6 +1368,24 @@ object OpeningCourseRepository {
 
     fun filterCourses(side: Color, category: OpeningCategory?): List<OpeningCourse> =
         courses.filter { it.side == side && (category == null || it.category == category) }
+
+    fun filterCourses(side: Color, filter: OpeningFilterOption): List<OpeningCourse> =
+        courses.filter { c ->
+            c.side == side && when (filter) {
+                OpeningFilterOption.ALL -> true
+                OpeningFilterOption.OPENINGS -> c.category == OpeningCategory.OPENING
+                OpeningFilterOption.GAMBITS -> c.category == OpeningCategory.GAMBIT
+                OpeningFilterOption.TRAPS -> c.category == OpeningCategory.TRAP
+                OpeningFilterOption.VIRAL -> c.isViral
+            }
+        }
+
+    fun featuredGambit(side: Color): OpeningCourse =
+        if (side == Color.WHITE) {
+            courses.firstOrNull { it.id == "alien_gambit" } ?: courses.first()
+        } else {
+            courses.firstOrNull { it.id == "stafford_gambit" } ?: courses.first()
+        }
 
     fun keyPreviewPosition(course: OpeningCourse): Pair<ChessPosition, String?> {
         val line = course.lines.firstOrNull() ?: return ChessPosition.startpos() to null

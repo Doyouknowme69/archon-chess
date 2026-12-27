@@ -135,7 +135,7 @@ fun PlayBotsScreen(vm: ArchonViewModel) {
             .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        // Clean 3-way mode selector (Bots / Engine / Pass & Play)
+        // 4-way mode selector (Coach / Bots / Engine / 2P)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -165,6 +165,12 @@ fun PlayBotsScreen(vm: ArchonViewModel) {
                     )
                 }
             }
+        }
+
+        if (st.mode == PlayMode.COACH) {
+            PlayCoachContent(vm)
+            Spacer(Modifier.height(10.dp))
+            return@Column
         }
 
         // Fixed-height 52.dp bot speech bubble (ZERO vertical board jump)
@@ -408,6 +414,7 @@ fun PlayBotsScreen(vm: ArchonViewModel) {
 
         // Mode-specific browser / setup
         when (st.mode) {
+            PlayMode.COACH -> Unit
             PlayMode.BOTS -> BotsHubCard(
                 st = st,
                 liveCoach = settings.liveCoachEnabled,
@@ -558,12 +565,12 @@ private fun BotsHubCard(
     val bots = remember(st.botCategory) { BOT_PRESETS.filter { it.category == st.botCategory } }
     GlassCard(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                BotCategory.entries.forEach { cat ->
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                items(BotCategory.entries) { cat ->
                     FilterChip(
                         selected = st.botCategory == cat,
                         onClick = { onSelectCategory(cat) },
-                        label = { Text(cat.label, fontSize = 12.sp) }
+                        label = { Text(cat.label, fontSize = 11.5.sp) }
                     )
                 }
             }
