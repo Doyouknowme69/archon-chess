@@ -45,7 +45,7 @@ object OnlineGameImporter {
     private const val READ_TIMEOUT_MS = 12000
 
     private val ARCHIVE_URL_REGEX = Regex("\"(https://api\\.chess\\.com/pub/player/[^\"]+/games/\\d{4}/\\d{2})\"")
-    private val GAME_OBJECT_REGEX = Regex("\\{([^{}]*\"pgn\"\\s*:\\s*\"(?:[^\"\\\\]|\\\\.)*\"[^{}]*)}")
+    private val GAME_OBJECT_REGEX = Regex("\\{([^\\{\\}]*\"pgn\"\\s*:\\s*\"(?:[^\"\\\\]|\\\\.)*\"[^\\{\\}]*)\\}")
     private val PGN_FIELD_REGEX = Regex("\"pgn\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"")
     private val END_TIME_REGEX = Regex("\"end_time\"\\s*:\\s*(\\d+)")
     private val UUID_REGEX = Regex("\"uuid\"\\s*:\\s*\"([^\"]+)\"")

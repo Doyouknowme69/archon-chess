@@ -157,7 +157,7 @@ class EcoOpeningTrie {
     }
 
     companion object {
-        private val OBJ_REGEX = Regex("\\{([^{}]*)}")
+        private val OBJ_REGEX = Regex("\\{([^\\{\\}]*)\\}")
         private val KEY_E = Regex("\"e\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"")
         private val KEY_N = Regex("\"n\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"")
         private val KEY_U = Regex("\"u\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"")

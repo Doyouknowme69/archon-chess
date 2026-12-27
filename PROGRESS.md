@@ -35,6 +35,15 @@
   - `engine/src/main.cpp`
 - **Tactical Score / NNUE Parity Error:** N/A for M1 (see M2 below).
 
+### Milestone 10.2: Android 12 ICU Regex Crash Fix & Guard Test — STATICALLY PASSED (2026-12-27)
+- **Exact Device Crash Caught by `CrashReportActivity` (`SM-M315F`, Android 12 / SDK 31):** `PatternSyntaxException: Syntax error in regexp pattern near index 11` on `\{([^{}]*)}` inside `EcoOpeningTrie.Companion.OBJ_REGEX` (triggered via `EcoOpeningTrie()` at `ArchonViewModel.<init>`).
+- **Fixed 13 Android-ICU-unsafe regex literals across 4 files:**
+  - `EcoOpeningTrie.kt:160` (`OBJ_REGEX`)
+  - `PgnFenParser.kt:72,73,76` (`CLK_REGEX`, `EVAL_REGEX`, `TAG_LINE_REGEX`)
+  - `OnlineChessHub.kt:98,99,116,118,139,141,222,225` (tablebase, cloud-eval, explorer, Lichess daily puzzle arrays/objects)
+  - `OnlineGameImporter.kt:48` (`GAME_OBJECT_REGEX`)
+- **Added JUnit guard test:** `AndroidIcuRegexTest.kt` (`30` total CI tests) scans all `android/app/src/main/java` `Regex(...)` literals for unescaped non-quantifier `{` / `}` and unescaped `[` / `]`. Kept `CrashReportActivity` enabled.
+
 ### Milestone 10.1: Cold-Start Crash Audit (Release APK / Android 12) & Built-in Crash Reporter — STATICALLY PASSED (2026-12-27)
 - **Root Cause Found (R8 full mode + WorkManager 2.10.0):** `androidx.work:work-runtime-ktx:2.10.0` (added in M9) auto-initializes via `androidx.startup.InitializationProvider` **before** `Application.onCreate()` and reflectively instantiates `androidx.work.impl.WorkDatabase_Impl.<init>()`. With `isMinifyEnabled = true` on AGP 8.7.3 R8 full mode, `proguard-rules.pro` lacked explicit keep rules for `WorkDatabase_Impl`, `WorkDatabase`, `RoomDatabase`, `androidx.work.**`, `androidx.startup.**`, `*Annotation*`, `ArchonApp`, `MainActivity`, `CrashReportActivity`, `ArchonViewModel`, and core data models.
 - **Additional Startup Hardening:**

@@ -95,8 +95,8 @@ object OnlineChessHub {
         val dtz = extractJsonInt(json, "dtz")
         val dtm = extractJsonInt(json, "dtm")
         val moves = ArrayList<TablebaseMove>()
-        val movesMatch = Regex("\"moves\"\\s*:\\s*\\[([^]]*)]").find(json)?.groupValues?.get(1).orEmpty()
-        for (obj in Regex("\\{([^}]*)}").findAll(movesMatch).take(5)) {
+        val movesMatch = Regex("\"moves\"\\s*:\\s*\\[([^\\]]*)\\]").find(json)?.groupValues?.get(1).orEmpty()
+        for (obj in Regex("\\{([^\\}]*)\\}").findAll(movesMatch).take(5)) {
             val body = obj.groupValues[1]
             val uci = extractJsonString(body, "uci") ?: continue
             val san = extractJsonString(body, "san") ?: uci
@@ -113,9 +113,9 @@ object OnlineChessHub {
         val json = httpGetWithBackoff(url, "application/json", maxRetries = 1) ?: return@withContext null
         val depth = extractJsonInt(json, "depth") ?: 0
         val knodes = extractJsonLong(json, "knodes") ?: 0L
-        val pvsBlock = Regex("\"pvs\"\\s*:\\s*\\[([^]]*)]").find(json)?.groupValues?.get(1).orEmpty()
+        val pvsBlock = Regex("\"pvs\"\\s*:\\s*\\[([^\\]]*)\\]").find(json)?.groupValues?.get(1).orEmpty()
         val lines = ArrayList<CloudEvalLine>()
-        for (obj in Regex("\\{([^}]*)}").findAll(pvsBlock)) {
+        for (obj in Regex("\\{([^\\}]*)\\}").findAll(pvsBlock)) {
             val body = obj.groupValues[1]
             val moves = extractJsonString(body, "moves")?.split(' ')?.filter { it.isNotBlank() }.orEmpty()
             val cp = extractJsonInt(body, "cp")
@@ -136,9 +136,9 @@ object OnlineChessHub {
         val headers = if (cleanToken.isNotBlank()) mapOf("Authorization" to "Bearer $cleanToken") else emptyMap()
         val json = httpGetWithBackoff("$base?fen=$encoded&moves=8", "application/json", extraHeaders = headers, maxRetries = 1)
             ?: return@withContext null
-        val block = Regex("\"moves\"\\s*:\\s*\\[([^]]*)]").find(json)?.groupValues?.get(1).orEmpty()
+        val block = Regex("\"moves\"\\s*:\\s*\\[([^\\]]*)\\]").find(json)?.groupValues?.get(1).orEmpty()
         val out = ArrayList<ExplorerOnlineMove>()
-        for (obj in Regex("\\{([^}]*)}").findAll(block)) {
+        for (obj in Regex("\\{([^\\}]*)\\}").findAll(block)) {
             val body = obj.groupValues[1]
             val uci = extractJsonString(body, "uci") ?: continue
             val san = extractJsonString(body, "san") ?: uci
@@ -219,10 +219,10 @@ object OnlineChessHub {
         val pgn = extractJsonString(json, "pgn") ?: return null
         val initialPly = extractJsonInt(json, "initialPly") ?: return null
         val rating = extractJsonInt(json, "rating") ?: 1500
-        val solMatch = Regex("\"solution\"\\s*:\\s*\\[([^]]*)]").find(json)?.groupValues?.get(1).orEmpty()
+        val solMatch = Regex("\"solution\"\\s*:\\s*\\[([^\\]]*)\\]").find(json)?.groupValues?.get(1).orEmpty()
         val solution = Regex("\"([a-h][1-8][a-h][1-8][qrbn]?)\"").findAll(solMatch).map { it.groupValues[1] }.toList()
         if (solution.isEmpty()) return null
-        val themesMatch = Regex("\"themes\"\\s*:\\s*\\[([^]]*)]").find(json)?.groupValues?.get(1).orEmpty()
+        val themesMatch = Regex("\"themes\"\\s*:\\s*\\[([^\\]]*)\\]").find(json)?.groupValues?.get(1).orEmpty()
         val themes = Regex("\"([^\"]+)\"").findAll(themesMatch).map { it.groupValues[1] }.take(3).toList()
 
         // Replay PGN moves up to initialPly (inclusive) to get exact puzzle FEN.

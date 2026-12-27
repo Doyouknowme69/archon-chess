@@ -69,11 +69,11 @@ data class ParseOutcome(
 object PgnFenParser {
 
     private val RESULT_TOKENS = setOf("1-0", "0-1", "1/2-1/2", "*", "½-½")
-    private val CLK_REGEX = Regex("\\[%clk\\s+([^\\]]+)]", RegexOption.IGNORE_CASE)
-    private val EVAL_REGEX = Regex("\\[%eval\\s+([^\\]]+)]", RegexOption.IGNORE_CASE)
+    private val CLK_REGEX = Regex("\\[%clk\\s+([^\\]]+)\\]", RegexOption.IGNORE_CASE)
+    private val EVAL_REGEX = Regex("\\[%eval\\s+([^\\]]+)\\]", RegexOption.IGNORE_CASE)
     private val INLINE_GLYPH_REGEX = Regex("([!?]+)$")
     private val MOVE_NUM_PREFIX = Regex("^\\d+\\.+")
-    private val TAG_LINE_REGEX = Regex("^\\[\\s*([A-Za-z0-9_]+)\\s+\"((?:[^\"\\\\]|\\\\.)*)\"\\s*]$")
+    private val TAG_LINE_REGEX = Regex("^\\[\\s*([A-Za-z0-9_]+)\\s+\"((?:[^\"\\\\]|\\\\.)*)\"\\s*\\]$")
 
     fun normalizeText(raw: String): String = raw
         .replace("\uFEFF", "")
