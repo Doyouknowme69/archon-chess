@@ -661,6 +661,7 @@ class ArchonViewModel(application: Application) : AndroidViewModel(application) 
                 botSpeech = null,
                 flipped = if (mode == PlayMode.PASS_AND_PLAY) false else it.flipped,
                 statusText = when (mode) {
+                    PlayMode.COACH -> "Pick a coach & opponent strength to begin"
                     PlayMode.BOTS -> "Pick a bot to configure your match"
                     PlayMode.ENGINE -> "Configure ARCHON NNUE sparring"
                     PlayMode.PASS_AND_PLAY -> "Set names, clock & orientation"
@@ -1049,6 +1050,14 @@ class ArchonViewModel(application: Application) : AndroidViewModel(application) 
     fun buildCurrentBotPgn(): String {
         val st = _playState.value
         val (white, black, event) = when (st.mode) {
+            PlayMode.COACH -> {
+                val cs = _coachState.value
+                Triple(
+                    if (cs.playerColor == Color.WHITE) "You" else "Sparring (${cs.opponentElo})",
+                    if (cs.playerColor == Color.BLACK) "You" else "Sparring (${cs.opponentElo})",
+                    "ARCHON Coach Session (${cs.selectedCoach.name})"
+                )
+            }
             PlayMode.PASS_AND_PLAY -> Triple(st.whitePlayerName, st.blackPlayerName, "ARCHON Pass & Play")
             PlayMode.ENGINE -> Triple(
                 if (st.playerColor == Color.WHITE) "You" else "ARCHON (${st.customElo})",
@@ -1082,14 +1091,19 @@ class ArchonViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun reviewCurrentBotGame() {
-        val game = PgnFenParser.detectAndParse(buildCurrentBotPgn()).games.firstOrNull() ?: return
         val st = _playState.value
+        if (st.mode == PlayMode.COACH) {
+            reviewCurrentCoachGame()
+            return
+        }
+        val game = PgnFenParser.detectAndParse(buildCurrentBotPgn()).games.firstOrNull() ?: return
         val botColor = st.playerColor.opposite()
         val archonLost = st.mode != PlayMode.PASS_AND_PLAY && (
             (botColor == Color.WHITE && st.gameResult == "0-1") ||
                 (botColor == Color.BLACK && st.gameResult == "1-0")
             )
         val sourceLabel = when (st.mode) {
+            PlayMode.COACH -> "Coach (${_coachState.value.selectedCoach.name})"
             PlayMode.PASS_AND_PLAY -> "Pass & Play"
             PlayMode.ENGINE -> "Engine (${st.customElo})"
             PlayMode.BOTS -> "Bot (${st.activeBot.name})"
